@@ -70,6 +70,11 @@ h2{font:400 22px/1.2 "Dela Gothic One",sans-serif;margin:24px 0 10px}
   </section>
 </main>
 
+<script>
+// 調べる用：どこかでエラーが起きたら画面に出す
+window.addEventListener("error", e => { const el = document.getElementById("err"); if (el) el.textContent += "エラー：" + (e.message || e) + "\n"; });
+window.addEventListener("unhandledrejection", e => { const el = document.getElementById("err"); if (el) el.textContent += "エラー：" + (e.reason && (e.reason.code || e.reason.message) || e.reason) + "\n"; });
+</script>
 <!-- QRコードを作る部品 -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <!-- Firebase の部品 -->
@@ -81,6 +86,7 @@ h2{font:400 22px/1.2 "Dela Gothic One",sans-serif;margin:24px 0 10px}
 /* ------------------------------------------------------------
    1. Firebase につなぐ
 ------------------------------------------------------------ */
+if (typeof firebase === "undefined") { document.getElementById("status").textContent = "Firebaseの部品を読み込めませんでした。通信環境を確認して再読み込みしてください。"; throw new Error("firebase not loaded"); }
 firebase.initializeApp({
   apiKey: "AIzaSyAJNkX5qSv5XBHVxrXdGCp_jOSjDo8jl5c",
   authDomain: "oogiri-tournament-3d55d.firebaseapp.com",
@@ -153,7 +159,10 @@ function openRoom(id){
 /* ------------------------------------------------------------
    4. 起動：匿名ログイン → 前回の部屋があれば開く
 ------------------------------------------------------------ */
+$("status").textContent = "ログイン中…";
+const slow = setTimeout(() => { if ($("status").textContent) $("status").textContent += "（時間がかかっています。この表示のまま止まる場合は、この画面を送ってください）"; }, 10000);
 firebase.auth().signInAnonymously().then(async cred => {
+  $("status").textContent = "部屋を確認中…";
   uid = cred.user.uid;
   let saved = null;
   try { saved = localStorage.getItem(KEY); } catch(e) {}

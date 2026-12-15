@@ -69,6 +69,11 @@ h2{font:400 24px/1.25 "Dela Gothic One",sans-serif;margin:0 0 10px}
   </section>
 </main>
 
+<script>
+// 調べる用：どこかでエラーが起きたら画面に出す
+window.addEventListener("error", e => { const el = document.getElementById("err"); if (el) el.textContent += "エラー：" + (e.message || e) + "\n"; });
+window.addEventListener("unhandledrejection", e => { const el = document.getElementById("err"); if (el) el.textContent += "エラー：" + (e.reason && (e.reason.code || e.reason.message) || e.reason) + "\n"; });
+</script>
 <!-- Firebase の部品 -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -78,6 +83,7 @@ h2{font:400 24px/1.25 "Dela Gothic One",sans-serif;margin:0 0 10px}
 /* ------------------------------------------------------------
    1. Firebase につなぐ
 ------------------------------------------------------------ */
+if (typeof firebase === "undefined") { document.getElementById("status").textContent = "Firebaseの部品を読み込めませんでした。通信環境を確認して再読み込みしてください。"; throw new Error("firebase not loaded"); }
 firebase.initializeApp({
   apiKey: "AIzaSyAJNkX5qSv5XBHVxrXdGCp_jOSjDo8jl5c",
   authDomain: "oogiri-tournament-3d55d.firebaseapp.com",
@@ -131,7 +137,11 @@ function enterLobby(name){
    3. 起動：部屋があるか確認 → 入室済みなら待機中へ、まだなら名前入力へ
 ------------------------------------------------------------ */
 if (!roomId) { $("status").textContent = ""; show("vNoRoom"); }
-else firebase.auth().signInAnonymously().then(async cred => {
+else {
+$("status").textContent = "ログイン中…";
+const slow = setTimeout(() => { if ($("status").textContent) $("status").textContent += "（時間がかかっています。この表示のまま止まる場合は、この画面を送ってください）"; }, 10000);
+firebase.auth().signInAnonymously().then(async cred => {
+  $("status").textContent = "部屋を確認中…";
   uid = cred.user.uid;
   const room = await db.ref(`rooms/${roomId}/hostUid`).get();
   if (!room.exists()) { $("status").textContent = ""; show("vNoRoom"); $("vNoRoom").querySelector("h2").textContent = `部屋「${roomId}」が見つかりません`; return; }
@@ -140,6 +150,7 @@ else firebase.auth().signInAnonymously().then(async cred => {
   if (me.exists()) enterLobby(me.val().name); // この端末はもう入室している
   else { show("vJoin"); $("name").focus(); }
 }).catch(e => { $("status").textContent = ""; showErr("接続", e); });
+}
 }
 </script>
 </body>
