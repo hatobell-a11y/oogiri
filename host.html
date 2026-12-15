@@ -4,71 +4,206 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>大喜利 主催者</title>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
 <style>
-/* ===== 色とフォント（ほかのページとそろえる） ===== */
+/* ===== 全体で使う色とフォント（投票ページ・主催者画面とそろえる） ===== */
 :root{color-scheme:light dark;
   --bg:light-dark(#ffffff,#17120f);--ink:light-dark(#1d1a16,#f3ede4);--sub:light-dark(#6b645b,#b4aa9c);
   --red:#d6402b;--red2:light-dark(#b8321f,#ef6a54);--gold:#f2b705;
   --line:light-dark(#e8e2d8,#3a312a);--card:light-dark(#faf6f0,#211a16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif}
-button{font:inherit;color:inherit;cursor:pointer;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:0 18px;font-weight:700}
-button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:0 14px;font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px 10px}
+input[type=number]{width:4.6em}
+h2{font:400 24px/1.1 "Dela Gothic One",sans-serif;margin:0 0 6px}
+h3{font-size:15px;margin:14px 0 6px}
+.band{padding:clamp(18px,4vw,36px) max(5vw,16px)}
+.wrap{max-width:820px;margin:0 auto}
+.desc{color:var(--sub);font-size:14px;margin:4px 0 0}
 .main{background:var(--red);border-color:var(--red);color:#fff}
-.danger{border-color:var(--red);color:var(--red2)}
-header{background:var(--red);color:#fff;padding:18px 16px}
-header h1{font:400 26px/1.1 "Dela Gothic One",sans-serif;margin:0;max-width:640px;margin-inline:auto}
-main{max-width:640px;margin:0 auto;padding:20px 16px 40px}
-h2{font:400 22px/1.2 "Dela Gothic One",sans-serif;margin:24px 0 10px}
-.desc{color:var(--sub);font-size:14px;margin:6px 0 0}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-#status{color:var(--sub)}
-#err{color:var(--red2);font-weight:700;white-space:pre-wrap}
-/* 部屋の情報 */
+.warn{color:var(--red2);font-weight:700;font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px}
+.seg button{line-height:1.25;padding:6px 8px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.num{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}
+.num label{display:flex;align-items:center;gap:6px;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===== 上の帯：タイトルとステップ ===== -->
+<style>
+header{background:var(--red);color:#fff;padding:18px max(5vw,16px) 16px}
+header .in{max-width:820px;margin:0 auto}
+header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin:0 0 14px}
+#steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#steps button{border:0;background:rgba(255,255,255,.18);color:#fff;line-height:1.2;font-size:14px;padding:6px}
+#steps button b{display:block;font:400 18px "Dela Gothic One",sans-serif}
+#steps button[aria-current=step]{background:#fff;color:var(--red2)}
+#totalBar{margin-top:12px;font-weight:700;display:flex;gap:16px;flex-wrap:wrap}
+</style>
+<header><div class="in">
+  <h1>大喜利 主催者</h1>
+  <p id="status" style="margin:0 0 8px;font-weight:700">準備中…</p>
+  <p id="err" style="margin:0;color:#fff;background:#8f2617;border-radius:8px;padding:0 8px;white-space:pre-wrap;font-weight:700"></p>
+  <div id="wizHead" hidden>
+  <div id="steps">
+    <button data-go="1"><b>1</b>全体の構成</button>
+    <button data-go="2"><b>2</b>ラウンドのルール</button>
+    <button data-go="3"><b>3</b>確認</button>
+  </div>
+  <div id="totalBar"></div>
+  </div>
+</div></header>
+
+<!-- ===== トーナメント表（設定から自動で作る） ===== -->
+<style>
+.bracketBox h3{font-size:18px;margin:26px 0 4px}
+.br{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:10px 2px 14px;margin-top:8px}
+.col{flex:none;width:150px;display:flex;flex-direction:column;gap:8px}
+.col .ch{font-weight:700;text-align:center;font-size:15px;line-height:1.25}
+.col .ch small{display:block;color:var(--sub);font-weight:400;font-size:13px}
+.col .ms{display:flex;flex-direction:column;justify-content:space-around;gap:8px;flex:1}
+.mbox{border:2px solid var(--red);border-radius:10px;padding:6px 8px;background:var(--bg);font-size:14px;line-height:1.35}
+.mbox b{display:block}
+.mbox span{color:var(--red2);font-weight:700}
+.col.rev .mbox{border-style:dashed;border-color:var(--gold)}
+.col.win .mbox{border-color:var(--gold);background:var(--gold);color:#1d1a16;text-align:center;font-weight:700}
+.arw{flex:none;width:58px;display:flex;flex-direction:column;justify-content:center;align-items:center;color:var(--sub);font-size:13px;font-weight:700;text-align:center;line-height:1.2}
+.arw i{font-style:normal;font-size:22px;color:var(--red2)}
+.ng{border:2px solid var(--red);border-radius:14px;padding:12px 14px;margin-top:8px}
+.ng b{color:var(--red2);font-size:17px}
+.ng ul{margin:6px 0 0;padding-left:1.3em;font-size:14px}
+</style>
+<div id="wiz" hidden>
+<!-- ===== ステップ1：全体の構成 ===== -->
+<style>
+#nRounds{grid-template-columns:repeat(6,minmax(0,1fr))}
+.rd{border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px;background:var(--card)}
+.rdHead{display:flex;gap:8px;align-items:center}
+.rdHead input{flex:1;font-weight:700}
+.rdHead button{padding:0 10px;min-width:44px}
+.flow{margin-top:8px;font-size:14px}
+.flow b{color:var(--red2)}
+#rev{border:2px dashed var(--gold);border-radius:14px;padding:12px 14px;margin-top:16px}
+</style>
+<section id="s1" class="band"><div class="wrap">
+  <h2>全体の構成</h2>
+  <p class="desc">参加人数とラウンドの数を決め、それぞれの試合数と、各試合から次へ進む人数を決めます。人数は自動で計算されます。</p>
+  <div class="num" style="margin-top:14px"><label>参加予定人数 <input id="expected" type="number" min="2" max="99" inputmode="numeric"> 人</label></div>
+  <p class="desc">当日の入室人数で変わってもかまいません。人数の目安を計算するために使います。</p>
+  <div class="acts" id="fitBox" hidden><button id="fitMembers">いまの入室者数（<span id="fitN"></span>人）に合わせる</button></div>
+  <h3 style="font-size:16px">ラウンドの数</h3>
+  <div class="seg" id="nRounds"></div>
+  <div id="rev">
+    <div class="num"><label><input id="revOn" type="checkbox" style="width:22px;height:22px"> 敗者復活戦をおこなう（大会で1回）</label></div>
+    <div id="revOpts">
+      <div class="num" style="margin-top:10px">
+        <label>入れる位置 <select id="revBefore" style="font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:8px"></select></label>
+        <label>各試合の上位 <input id="revCount" type="number" min="1" max="6" inputmode="numeric"> 人が勝ち抜け（復活）</label>
+      </div>
+      <p class="desc">対象はこのラウンドまでの敗者全員です。人数が多いときは、採点形式の上限人数ごとに複数の試合に分かれます。</p>
+      <div>
+      </div>
+      <p class="flow" id="revFlow"></p>
+    </div>
+  </div>
+  <div class="bracketBox"><h3 style="margin-top:20px">トーナメント表</h3><p class="desc">今の設定から自動で作ります。各ラウンドの出場者は、当日ランダムで振り分けたあと入れ替えられます。横にスクロールできます。</p><div id="br1"></div></div>
+  <h3 style="font-size:18px;margin-top:22px">各ラウンドの試合数と勝ち上がり</h3>
+  <div id="rounds"></div>
+  <div class="acts"><button class="main" data-go="2">次へ：ラウンドのルール →</button></div>
+</div></section>
+
+<!-- ===== ステップ2：ラウンドごとのルール ===== -->
+<style>
+.rc{border:2px solid var(--line);border-radius:14px;margin-top:12px;overflow:hidden}
+.rc>summary{list-style:none;cursor:pointer;padding:12px 14px;background:var(--card);display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:44px}
+.rc>summary::-webkit-details-marker{display:none}
+.rc>summary b{font-size:18px}
+.rc>summary span{font-weight:700;color:var(--red2);white-space:nowrap}
+.rc .body{padding:4px 14px 14px}
+.seg button:disabled{text-decoration:line-through}
+.pp{margin:10px 0 0;background:var(--card);border-radius:10px;padding:8px 12px;font-weight:700}
+.pp b{font:400 20px "Dela Gothic One",sans-serif;color:var(--red2)}
+.time{margin-top:14px;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 12px;font-weight:700}
+.time b{font:400 22px "Dela Gothic One",sans-serif;color:var(--gold)}
+.time .warn{color:#ffb4a6}
+</style>
+<section id="s2" class="band" hidden><div class="wrap">
+  <h2>ラウンドのルール</h2>
+  <p class="desc">ラウンドごとに採点形式とルールを決めます。お題は当日入力できるので、ここでは登録しなくてもかまいません。</p>
+  <h3 style="font-size:16px">この大会で使う採点形式（複数選べます）</h3>
+  <div class="seg" id="useFmts"></div>
+  <p class="desc">選んだ形式だけが、ラウンドのルールで選べるようになります。</p>
+
+  <div id="ruleList"></div>
+  <div class="acts"><button data-go="1">← 構成に戻る</button><button class="main" data-go="3">次へ：確認 →</button></div>
+</div></section>
+
+<!-- ===== ステップ3：確認 ===== -->
+<style>
+#sumTable{width:100%;border-collapse:collapse;margin-top:12px}
+#sumTable th,#sumTable td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+#sumTable th{color:var(--sub);font-size:13px}
+#sumTable td.t{white-space:nowrap;font-weight:700;text-align:end}
+#sumTable tr.revRow td{background:light-dark(#fff6d6,#2c2410)}
+#grand{margin-top:14px;font-weight:700;font-size:18px}
+#grand b{font:400 30px "Dela Gothic One",sans-serif;color:var(--red2)}
+#doneMsg{background:var(--card);border:2px solid var(--gold);border-radius:14px;padding:14px;margin-top:16px;font-weight:700}
+</style>
+<section id="s3" class="band" hidden><div class="wrap">
+  <h2>確認</h2>
+  <p class="desc">内容を確認して、問題なければ設定を完了してください。</p>
+  <div id="sumWarn" class="warn" style="margin-top:10px"></div>
+  <div style="overflow-x:auto"><table id="sumTable"><thead><tr><th>ラウンド</th><th>試合・人数</th><th>ルール</th><th>時間</th></tr></thead><tbody></tbody></table></div>
+  <p id="grand"></p>
+  <div class="bracketBox"><h3>トーナメント表</h3><p class="desc">横にスクロールできます。</p><div id="br3"></div></div>
+
+  <div class="acts"><button data-go="2">← ルールに戻る</button><button id="finish" class="main">設定を完了する</button></div>
+  <p class="desc" style="margin-top:14px" id="sampleNote">※ 最初に入っている構成とルールはサンプルです。作業中の内容はこの端末に一時保存され、「設定を完了する」で部屋に保存されます。</p>
+</div></section>
+</div>
+
+<!-- ===== 部屋（ロビー）：入室用のリンク・QRコード・参加者 ===== -->
+<style>
 #code{font:400 40px/1 "Dela Gothic One",sans-serif;letter-spacing:.12em;color:var(--red2)}
 #link{word-break:break-all;background:var(--card);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:8px}
 #qr{background:#fff;padding:14px;border-radius:14px;display:inline-block;margin-top:14px}
 #qr img,#qr canvas{display:block;width:220px;height:220px}
-/* 名簿 */
-#count{font-weight:700}
 #members{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 #members li{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:700;overflow-wrap:anywhere}
+#setSum{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px}
+#setSum ol{margin:6px 0 0;padding-left:1.4em}
 </style>
-</head>
-<body>
-<header><h1>大喜利 主催者</h1></header>
-<main>
-  <p id="status">準備中…</p>
-  <p id="err"></p>
+<section id="vRoom" class="band" hidden><div class="wrap">
+  <h2>入室用のリンク</h2>
+  <div>部屋番号 <span id="code"></span></div>
+  <div id="link"></div>
+  <div class="acts"><button id="copy" class="main">リンクをコピー</button></div>
+  <p class="desc">LINEなどで送るか、下のQRコードを会場で読み取ってもらってください。大会の途中からでも入室できます。</p>
+  <div id="qr"></div>
 
-  <!-- 部屋がまだないとき -->
-  <section id="vNew" hidden>
-    <h2>部屋を作る</h2>
-    <p>大会を始めるには、まず部屋を作ります。部屋を作ると、参加者に送る入室用のリンクとQRコードが出ます。</p>
-    <div class="acts"><button id="create" class="main">部屋を作る</button></div>
-  </section>
+  <h2 style="margin-top:28px">参加者 <span id="count"></span></h2>
+  <ul id="members"></ul>
+  <p class="desc" id="noMember">まだ誰も入室していません。</p>
 
-  <!-- 部屋があるとき -->
-  <section id="vRoom" hidden>
-    <h2>入室用のリンク</h2>
-    <div>部屋番号 <span id="code"></span></div>
-    <div id="link"></div>
-    <div class="acts"><button id="copy" class="main">リンクをコピー</button></div>
-    <p class="desc">LINEなどで送るか、下のQRコードを会場で読み取ってもらってください。大会の途中からでも入室できます。</p>
-    <div id="qr"></div>
+  <h2 style="margin-top:28px">大会設定</h2>
+  <div id="setSum"></div>
+  <div class="acts"><button id="editSet">大会設定を見直す</button></div>
 
-    <h2>参加者 <span id="count"></span></h2>
-    <ul id="members"></ul>
-    <p class="desc" id="noMember">まだ誰も入室していません。</p>
-
-    <div class="acts" style="margin-top:36px"><button id="reset" class="danger">新しい部屋を作り直す</button></div>
-    <p class="desc">作り直すと、今の部屋とは別の新しい部屋になります（今の参加者は入り直しが必要です）。</p>
-  </section>
-</main>
+  <div class="acts" style="margin-top:36px"><button id="reset" class="danger" style="border-color:var(--red);color:var(--red2)">新しい部屋を作り直す</button></div>
+  <p class="desc">作り直すと、今の部屋とは別の新しい部屋になります（今の参加者は入り直しが必要です）。</p>
+</div></section>
 
 <script>
 // 調べる用：どこかでエラーが起きたら画面に出す
@@ -84,9 +219,315 @@ window.addEventListener("unhandledrejection", e => { const el = document.getElem
 <script>
 {
 /* ------------------------------------------------------------
-   1. Firebase につなぐ
+   1. データ（大会の設定）
 ------------------------------------------------------------ */
-if (typeof firebase === "undefined") { document.getElementById("status").textContent = "Firebaseの部品を読み込めませんでした。通信環境を確認して再読み込みしてください。"; throw new Error("firebase not loaded"); }
+const KEY = "oogiri-setup-draft"; // 作業中の大会設定を、この端末に一時保存する場所
+const CAP = {add: 7, imp: 7, time: 4};                       // 採点形式ごとの1試合の上限人数
+const NUMS = ["一", "二", "三", "四", "五", "六"];             // ラウンド名に使う漢数字
+const FMT = {add: "① 加点", imp: "② 印象", time: "③ 時間"};
+const newRule = () => ({fmt: "add", limit: 3, ranked: true, vpts: [3, 2, 1], hold: 5,
+  nOdai: 2, timer: 4, target: "each", type: "rank", pts: [3, 2, 1], tie: "skip"});
+let rid = 10; // ラウンドに付ける番号（通し番号）
+const sample = () => ({
+  step: 1, done: false, expected: 24,
+  rounds: [
+    {id: 1, name: "一回戦", matches: 4, adv: 2, rule: newRule()},
+    {id: 2, name: "準決勝", matches: 2, adv: 2, rule: Object.assign(newRule(), {fmt: "time", timer: 3})},
+    {id: 3, name: "決勝",   matches: 1, adv: 1, rule: Object.assign(newRule(), {fmt: "imp", nOdai: 3})}
+  ],
+  revival: {on: true, before: 3, count: 1, rule: Object.assign(newRule(), {nOdai: 1})}
+});
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
+S = S || sample();
+rid = Math.max(rid, ...S.rounds.map(r => r.id + 1));
+if (!Array.isArray(S.fmts) || !S.fmts.length) S.fmts = ["add", "imp", "time"]; // この大会で使う採点形式
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const minutes = m => m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? (m % 60) + "分" : ""}` : `${m}分`;
+
+/* ------------------------------------------------------------
+   2. 人数と時間の計算（大会の流れを最初から順にたどる）
+------------------------------------------------------------ */
+function simulate(){
+  let people = S.expected, losers = 0;
+  const out = [];
+  S.rounds.forEach((r, i) => {
+    const last = i === S.rounds.length - 1;
+    // 敗者復活戦がこのラウンドの前に入るなら、ここで計算して人数を足す
+    if (S.revival.on && S.revival.before === r.id && i > 0) {
+      const R = S.revival.rule, cap = CAP[R.fmt];
+      const m = Math.max(1, Math.ceil(losers / cap));
+      const revived = Math.min(losers, m * S.revival.count);
+      out.push({rev: true, people: losers, matches: m, perMin: Math.floor(losers / m), perMax: Math.ceil(losers / m),
+        next: revived, rule: R, time: R.timer * R.nOdai * m,
+        warns: losers === 0 ? ["敗者復活戦の対象者がいません"] : S.revival.count >= Math.floor(losers / m) ? ["復活人数が1試合の人数以上です"] : []});
+      people += revived; losers -= revived;
+    }
+    const perMin = Math.floor(people / r.matches), perMax = Math.ceil(people / r.matches);
+    const next = last ? 0 : r.matches * r.adv;
+    const warns = [];
+    if (perMax > CAP[r.rule.fmt]) warns.push(`1試合${perMax}人は${FMT[r.rule.fmt]}の上限（${CAP[r.rule.fmt]}人）を超えています`);
+    if (perMin < 2) warns.push("1試合の人数が2人未満です");
+    if (!last && r.adv >= perMin) warns.push("勝ち上がり人数が1試合の人数以上です（全員が勝ち上がってしまいます）");
+    out.push({r, i, last, people, matches: r.matches, perMin, perMax, next, rule: r.rule,
+      time: r.rule.timer * r.rule.nOdai * r.matches, warns});
+    if (!last) { losers += people - next; people = next; }
+  });
+  return out;
+}
+const perText = x => x.perMin === x.perMax ? `${x.perMax}人` : `${x.perMin}〜${x.perMax}人`;
+
+/* ------------------------------------------------------------
+   3. ルール設定の部品（ラウンドと敗者復活戦で共通）
+   data-r：どのラウンドか（番号、または "rev"）、data-k：どの項目か
+------------------------------------------------------------ */
+const seg = (r, k, cur, opts) => `<div class="seg">${opts.map(([v, l]) =>
+  `<button data-r="${r}" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
+const num = (r, k, v, label, unit, min, max, i) =>
+  `<label>${label} <input type="number" data-r="${r}" data-k="${k}"${i !== undefined ? ` data-i="${i}"` : ""} value="${v}" min="${min}" max="${max}" inputmode="numeric"> ${unit}</label>`;
+
+function ruleHTML(r, R){
+  let h = `<h3>採点形式</h3>` + seg(r, "fmt", R.fmt, [["add", "① 加点"], ["imp", "② 印象"], ["time", "③ 時間"]].filter(([v]) => S.fmts.includes(v)));
+  if (R.fmt === "imp") {
+    h += `<h3>選べる人数（上限）</h3>` + seg(r, "limit", R.limit, [[1, "1人"], [2, "2人"], [3, "3人"]]);
+    h += `<h3>審査員の順位づけ</h3>` + seg(r, "ranked", R.ranked, [[true, "あり"], [false, "なし"]]);
+    if (R.ranked) h += `<h3>審査員がつけた順位の配点</h3><div class="num">${[0, 1, 2].slice(0, R.limit).map(i => num(r, "vpts", R.vpts[i], `${i + 1}位`, "pt", 0, 99, i)).join("")}</div>`;
+  }
+  if (R.fmt === "time") h += `<h3>1回の長押しの上限</h3><div class="num">${num(r, "hold", R.hold, "", "秒", 1, 60)}</div>`;
+  h += `<h3>出題とタイマー</h3><div class="num">${num(r, "nOdai", R.nOdai, "1試合", "題", 1, 9)}${num(r, "timer", R.timer, "1題", "分", 1, 30)}</div>`;
+  h += `<h3>判定対象</h3>` + seg(r, "target", R.target, [["each", "お題ごと"], ["all", "全体通して"]]);
+  h += `<h3>ルール詳細</h3>` + seg(r, "type", R.type, [["count", "獲得ポイント"], ["rank", "順位で配点"]]);
+  if (R.type === "rank") {
+    h += `<h3>試合の順位の配点（4位以下は0点）</h3><div class="num">${[0, 1, 2].map(i => num(r, "pts", R.pts[i], `${i + 1}位`, "点", 0, 99, i)).join("")}</div>`;
+    h += `<h3>同点のとき</h3>` + seg(r, "tie", R.tie, [["skip", "次を飛ばす（1,1,3位）"], ["dense", "次を詰める（1,1,2位）"], ["split", "点を分け合う"]]);
+  }
+  return h;
+}
+const ruleOf = r => r === "rev" ? S.revival.rule : S.rounds[+r].rule;
+const ruleShort = R => FMT[R.fmt] +
+  (R.fmt === "imp" ? `（${R.limit}人${R.ranked ? "・順位あり" : ""}）` : R.fmt === "time" ? `（長押し最大${R.hold}秒）` : "") +
+  ` / ${R.target === "each" ? "お題ごと" : "全体"}・${R.type === "count" ? "合計" : "順位配点 " + R.pts.join("/")}`;
+
+/* ------------------------------------------------------------
+   4. 画面を描く
+------------------------------------------------------------ */
+function renderSteps(){
+  document.querySelectorAll("#steps button").forEach(b => b.setAttribute("aria-current", +b.dataset.go === S.step ? "step" : "false"));
+  [1, 2, 3].forEach(n => $("s" + n).hidden = S.step !== n);
+}
+
+// ステップ1：入力欄は作り直さず、計算結果の文字だけ更新できるように分けておく
+function renderS1(){
+  fixNames();
+  $("expected").value = S.expected;
+  $("nRounds").innerHTML = [1, 2, 3, 4, 5, 6].map(n => `<button data-n="${n}" aria-pressed="${n === S.rounds.length}">${n}</button>`).join("");
+  $("rounds").innerHTML = S.rounds.map((r, i) => `<div class="rd">
+    <div class="rdHead"><b style="font-size:18px">${esc(r.name)}</b>
+</div>
+    <div class="num" style="margin-top:10px">
+      <label>試合数 <input id="rm${r.id}" type="number" data-i="${i}" data-f="matches" min="1" max="20" value="${r.matches}" inputmode="numeric"></label>
+      ${i === S.rounds.length - 1 ? `<span class="desc" style="margin:0">最終ラウンド（優勝が決まる）</span>`
+        : `<label>各試合の上位 <input id="ra${r.id}" type="number" data-i="${i}" data-f="adv" min="1" max="6" value="${r.adv}" inputmode="numeric"> 人が勝ち上がり</label>`}
+    </div>
+    <p class="flow" id="fl${r.id}"></p></div>`).join("");
+  $("revOn").checked = S.revival.on;
+  $("revBefore").innerHTML = S.rounds.slice(1).map(r => `<option value="${r.id}">${esc(r.name)}の前</option>`).join("");
+  if (!S.rounds.slice(1).some(r => r.id === S.revival.before) && S.rounds[1]) S.revival.before = S.rounds[S.rounds.length - 1].id;
+  $("revBefore").value = S.revival.before;
+  $("revCount").value = S.revival.count;
+  $("revOpts").hidden = !S.revival.on;
+  updateFlow();
+}
+
+// ルール画面のカードに、そのラウンドの1試合あたりの人数を出す（①全体の構成の計算から）
+function setInfo(id, x, tail){
+  const el = $(id), sm = $(id + "s"); if (!el) return;
+  el.innerHTML = `1試合あたり <b>${perText(x)}</b>　<span style="font-weight:400">${x.matches}試合・${tail}</span>`;
+  if (sm) sm.textContent = `${x.matches}試合・1試合${perText(x)}`;
+  // 1試合の人数が上限を超える採点形式は選べないようにする（今選んでいる形式はそのまま、警告で知らせる）
+  el.closest(".body").querySelectorAll('button[data-k="fmt"]').forEach(b => {
+    const over = x.perMax > CAP[b.dataset.v] && b.getAttribute("aria-pressed") !== "true";
+    b.disabled = over;
+    b.title = over ? `${CAP[b.dataset.v]}人までの形式です` : "";
+  });
+}
+
+// 人数の流れ・所要時間・警告を更新（入力中でも欄を壊さない）
+function updateFlow(){
+  const sim = simulate();
+  let total = 0, warnCount = 0;
+  for (const x of sim) {
+    total += x.time; warnCount += x.warns.length;
+    const w = x.warns.map(t => `<br><span class="warn">⚠ ${esc(t)}</span>`).join("");
+    if (x.rev) {
+      $("revFlow").innerHTML = `対象 <b>${x.people}人</b> → ${x.matches}試合（1試合${perText(x)}）→ <b>${x.next}人</b>が復活` + w;
+      const t = $("tm-rev"); if (t) t.innerHTML = `このラウンドの所要時間 <b>${minutes(x.time)}</b>（${x.rule.timer}分×${x.rule.nOdai}題×${x.matches}試合）`;
+      const h = $("hd-rev"); if (h) h.textContent = minutes(x.time);
+      setInfo("in-rev", x, `上位${S.revival.count}人が復活`);
+    } else {
+      const f = $("fl" + x.r.id);
+      if (f) f.innerHTML = `<b>${x.people}人</b> → 1試合${perText(x)}` + (x.last ? " → 優勝決定" : ` → <b>${x.next}人</b>が次へ`) + w;
+      const t = $("tm" + x.r.id); if (t) t.innerHTML = `このラウンドの所要時間 <b>${minutes(x.time)}</b>（${x.rule.timer}分×${x.rule.nOdai}題×${x.matches}試合）` + w;
+      const h = $("hd" + x.r.id); if (h) h.textContent = minutes(x.time);
+      setInfo("in" + x.r.id, x, x.last ? "優勝決定" : `上位${x.r.adv}人が勝ち上がり`);
+    }
+  }
+  if (!S.revival.on) $("revFlow").innerHTML = "";
+  $("totalBar").innerHTML = `<span>合計 ${minutes(total)}（回答時間）</span>` + (warnCount ? `<span>⚠ 要確認 ${warnCount}件</span>` : "");
+  const br = drawBracket(sim);
+  if (S.step === 1) $("br1").innerHTML = br;
+  if (S.step === 3) $("br3").innerHTML = br;
+  save();
+  return {sim, total, warnCount};
+}
+
+// トーナメント表：ラウンドを列にして左から右へ並べる。矛盾があれば「組めません」と理由を出す
+function drawBracket(sim){
+  const problems = [];
+  for (const x of sim) for (const w of x.warns) problems.push(`${x.rev ? "敗者復活戦" : x.r.name}：${w}`);
+  if (S.expected < 2) problems.push("参加予定人数が2人未満です");
+  if (problems.length) return `<div class="ng"><b>トーナメントが組めません</b><ul>${problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>`;
+  // 人数を試合に配る（割り切れないときは前の試合から1人ずつ多く）
+  const split = (n, m) => Array.from({length: m}, (_, k) => Math.floor(n / m) + (k < n % m ? 1 : 0));
+  let h = "", carry = null;
+  sim.forEach((x, idx) => {
+    const name = x.rev ? "敗者復活戦" : x.r.name;
+    const sub = x.rev ? `敗者${x.people}人から` : carry || `${x.people}人`;
+    if (!x.rev) carry = null;
+    const adv = x.rev ? S.revival.count : x.last ? 1 : x.r.adv;
+    const boxes = split(x.people, x.matches).map((n, k) =>
+      `<div class="mbox"><b>${x.matches > 1 ? `第${k + 1}試合` : "1試合"}</b>${n}人 → <span>${x.last && !x.rev ? "優勝1人" : `上位${adv}人`}</span></div>`).join("");
+    h += `<div class="col ${x.rev ? "rev" : ""}"><div class="ch">${esc(name)}<small>${esc(sub)}</small></div><div class="ms">${boxes}</div></div>`;
+    if (x.rev) { h += `<div class="arw"><i>→</i>復活${x.next}人</div>`; return; } // 復活した人は次のラウンドへ
+    const nx = sim[idx + 1];
+    if (x.last) h += `<div class="arw"><i>→</i></div><div class="col win"><div class="ch">優勝</div><div class="ms"><div class="mbox">1人</div></div></div>`;
+    else if (nx && nx.rev) {
+      // 次が敗者復活戦なら、勝ち上がりは復活戦を飛び越えて合流する
+      h += `<div class="arw"><i>→</i>${x.next}人<br>勝ち上がり</div>`;
+      carry = `勝ち上がり${x.next}人＋復活${nx.next}人`;
+    } else h += `<div class="arw"><i>→</i>${x.next}人</div>`;
+  });
+  return `<div class="br">${h}</div>`;
+}
+
+// ステップ2：ラウンドごとのルール（開いているカードは開いたまま）
+function renderS2(){
+  $("useFmts").innerHTML = Object.entries(FMT).map(([k, l]) => `<button data-fmt="${k}" aria-pressed="${S.fmts.includes(k)}">${l}</button>`).join("");
+  const open = new Set([...document.querySelectorAll(".rc[open]")].map(d => d.id));
+  const cards = S.rounds.map((r, i) => ({id: "c" + r.id, key: i, name: r.name, rule: r.rule, tm: "tm" + r.id, hd: "hd" + r.id, inf: "in" + r.id}));
+  if (S.revival.on) {
+    const pos = S.rounds.findIndex(r => r.id === S.revival.before);
+    cards.splice(pos, 0, {id: "c-rev", key: "rev", name: "敗者復活戦", rule: S.revival.rule, tm: "tm-rev", hd: "hd-rev", inf: "in-rev"});
+  }
+  if (!open.size && cards[0]) open.add(cards[0].id);
+  $("ruleList").innerHTML = cards.map(c => `<details class="rc" id="${c.id}" ${open.has(c.id) ? "open" : ""}>
+    <summary><b>${esc(c.name)}<small id="${c.inf}s" style="display:block;font-size:13px;font-weight:400;color:var(--sub)"></small></b><span id="${c.hd}"></span></summary>
+    <div class="body"><p class="pp" id="${c.inf}"></p>${ruleHTML(c.key, c.rule)}<div class="time" id="${c.tm}"></div></div></details>`).join("");
+  updateFlow();
+}
+
+// ステップ3：確認
+function renderS3(){
+  const {sim, total, warnCount} = updateFlow();
+  $("sumTable").tBodies[0].innerHTML = sim.map(x => `<tr class="${x.rev ? "revRow" : ""}">
+    <td><b>${esc(x.rev ? "敗者復活戦" : x.r.name)}</b></td>
+    <td>${x.matches}試合・1試合${perText(x)}<br>${x.rev ? `${x.next}人が復活` : x.last ? "優勝決定" : `上位${x.r.adv}人が勝ち上がり`}</td>
+    <td>${esc(ruleShort(x.rule))}<br>${x.rule.nOdai}題×${x.rule.timer}分</td>
+    <td class="t">${minutes(x.time)}</td></tr>`).join("");
+  $("grand").innerHTML = `大会全体の回答時間 <b>${minutes(total)}</b><br><span class="desc">試合の入れ替えや集計の時間は含みません。</span>`;
+  $("sumWarn").textContent = warnCount ? `⚠ 確認が必要な項目が${warnCount}件あります。前のステップで赤字の内容を確認してください（このままでも完了はできます）。` : "";
+  $("finish").textContent = roomId ? "設定を保存する" : "設定を完了して部屋を作る";
+}
+
+function render(){
+  renderSteps();
+  if (S.step === 1) renderS1(); else if (S.step === 2) renderS2(); else renderS3();
+  window.scrollTo({top: 0});
+}
+
+/* ------------------------------------------------------------
+   5. 操作
+------------------------------------------------------------ */
+// ステップの移動
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-go]"); if (!g) return;
+  S.step = +g.dataset.go; S.done = false; render();
+});
+
+// ステップ1：数字や名前の入力
+$("expected").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 2) { S.expected = v; updateFlow(); } });
+$("rounds").addEventListener("input", e => {
+  const t = e.target, r = S.rounds[+t.dataset.i]; if (!r) return;
+  const v = Math.round(+t.value); if (v >= 1) r[t.dataset.f] = v;
+  updateFlow();
+});
+function renderRevOptions(){
+  const cur = S.revival.before;
+  $("revBefore").innerHTML = S.rounds.slice(1).map(r => `<option value="${r.id}">${esc(r.name)}の前</option>`).join("");
+  $("revBefore").value = cur;
+}
+// ステップ1：ラウンドの追加・移動・削除
+// この大会で使う採点形式：オン／オフ（最低1つは残す）。使わなくなった形式のラウンドは、残っている形式に切り替える
+$("useFmts").addEventListener("click", e => {
+  const b = e.target.closest("button[data-fmt]"); if (!b) return;
+  const k = b.dataset.fmt;
+  if (S.fmts.includes(k)) { if (S.fmts.length === 1) return; S.fmts = S.fmts.filter(x => x !== k); }
+  else S.fmts = Object.keys(FMT).filter(x => x === k || S.fmts.includes(x));
+  for (const R of [...S.rounds.map(r => r.rule), S.revival.rule]) if (!S.fmts.includes(R.fmt)) R.fmt = S.fmts[0];
+  renderS2();
+});
+
+// ラウンドの数を選ぶ：決勝の側は残し、増やすときは前（一回戦の側）に足す
+// ラウンド名は固定：最後が「決勝」、その前が「準決勝」、それより前は「一回戦」「二回戦」…
+function fixNames(){
+  const n = S.rounds.length, tail = ["準決勝", "決勝"].slice(-Math.min(n, 2));
+  const names = Array.from({length: n - tail.length}, (_, i) => `${NUMS[i]}回戦`).concat(tail);
+  S.rounds.forEach((r, i) => r.name = names[i]);
+}
+$("nRounds").addEventListener("click", e => {
+  const b = e.target.closest("button[data-n]"); if (!b) return;
+  const n = +b.dataset.n;
+  while (S.rounds.length > n) S.rounds.shift(); // 減らすときは前から消す
+  while (S.rounds.length < n) {
+    const first = S.rounds[0];
+    S.rounds.unshift({id: rid++, name: "", matches: first ? first.matches * 2 : 1, adv: 2,
+      rule: JSON.parse(JSON.stringify(first ? first.rule : newRule()))});
+  }
+  renderS1();
+});
+// ステップ1：敗者復活戦
+$("revOn").onchange = e => { S.revival.on = e.target.checked; $("revOpts").hidden = !S.revival.on; updateFlow(); };
+$("revBefore").onchange = e => { S.revival.before = +e.target.value; updateFlow(); };
+$("revCount").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 1) { S.revival.count = v; updateFlow(); } });
+
+// ステップ2：ルールの選択ボタン（押したら描き直す）
+$("ruleList").addEventListener("click", e => {
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  const R = ruleOf(b.dataset.r), k = b.dataset.k, v = b.dataset.v;
+  R[k] = k === "limit" ? +v : k === "ranked" ? v === "true" : v;
+  renderS2();
+});
+// ステップ2：数字の入力（欄は作り直さず、時間だけ更新）
+$("ruleList").addEventListener("input", e => {
+  const t = e.target; if (!t.dataset.k) return;
+  const R = ruleOf(t.dataset.r), v = Math.round(+t.value);
+  if (t.value === "" || v < 0) return;
+  if (t.dataset.i !== undefined) R[t.dataset.k][+t.dataset.i] = v;
+  else if (v >= 1) R[t.dataset.k] = v;
+  updateFlow();
+});
+
+// ステップ3：完了
+$("finish").onclick = finishSetup;
+
+
+/* ============================================================
+   ここから下：Firebase（部屋・参加者・設定の保存）
+============================================================ */
+if (typeof firebase === "undefined") { $("status").textContent = "Firebaseの部品を読み込めませんでした。通信環境を確認して再読み込みしてください。"; throw new Error("firebase not loaded"); }
 firebase.initializeApp({
   apiKey: "AIzaSyAJNkX5qSv5XBHVxrXdGCp_jOSjDo8jl5c",
   authDomain: "oogiri-tournament-3d55d.firebaseapp.com",
@@ -97,39 +538,50 @@ firebase.initializeApp({
   appId: "1:130234592701:web:ca28fa872e3ffff1bc76d4"
 });
 const db = firebase.database();
-const $ = id => document.getElementById(id);
 const showErr = (where, e) => { $("err").textContent += `${where}：${e.code || ""} ${e.message || e}\n`; };
+const ROOM_KEY = "oogiri-host-room"; // この端末で主催している部屋の番号
+let myUid = null, roomId = null, saved = null, memberCount = 0;
+const offs = []; // 部屋を切り替えるときに止める「見張り」
 
-let uid = null, roomId = null, membersRef = null;
-const KEY = "oogiri-host-room"; // この端末で主催している部屋の番号を覚えておく
-
-/* ------------------------------------------------------------
-   2. 部屋番号を作る（まぎらわしい 0/O, 1/I は使わない）
------------------------------------------------------------- */
-const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const makeId = () => Array.from({length: 6}, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join("");
-
-async function createRoom(){
-  $("create").disabled = true;
-  try {
-    // 万一、同じ番号の部屋があったら作り直す
-    let id, snap;
-    do { id = makeId(); snap = await db.ref("rooms/" + id + "/hostUid").get(); } while (snap.exists());
-    await db.ref("rooms/" + id).set({hostUid: uid, createdAt: firebase.database.ServerValue.TIMESTAMP, status: "lobby"});
-    try { localStorage.setItem(KEY, id); } catch(e) {}
-    openRoom(id);
-  } catch (e) { showErr("部屋づくり", e); }
-  $("create").disabled = false;
+// 画面の切り替え：wiz = 大会設定、room = 部屋（ロビー）
+function showMode(m){
+  $("wiz").hidden = $("wizHead").hidden = m !== "wiz";
+  $("vRoom").hidden = m !== "room";
+  if (m === "wiz") render();
+  window.scrollTo({top: 0});
 }
 
-/* ------------------------------------------------------------
-   3. 部屋を表示する（リンク・QRコード・名簿）
------------------------------------------------------------- */
+// 保存する設定：作業用の項目（今のステップなど）は除く
+const settingsOf = () => { const c = JSON.parse(JSON.stringify(S)); delete c.step; delete c.done; return c; };
+
+/* ---------- 部屋を作る ---------- */
+const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // まぎらわしい 0/O, 1/I は使わない
+const makeId = () => Array.from({length: 6}, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join("");
+async function createRoom(settings){
+  let id, snap;
+  do { id = makeId(); snap = await db.ref("rooms/" + id + "/hostUid").get(); } while (snap.exists());
+  await db.ref("rooms/" + id).set({hostUid: myUid, createdAt: firebase.database.ServerValue.TIMESTAMP, status: "lobby", settings});
+  try { localStorage.setItem(ROOM_KEY, id); } catch(e) {}
+  return id;
+}
+
+/* ---------- 「設定を完了する」 ---------- */
+async function finishSetup(){
+  const b = $("finish"); b.disabled = true;
+  try {
+    const settings = settingsOf();
+    if (roomId) await db.ref(`rooms/${roomId}/settings`).set(settings);
+    else openRoom(await createRoom(settings));
+    $("status").textContent = "";
+    showMode("room");
+  } catch (e) { showErr("設定の保存", e); }
+  b.disabled = false;
+}
+
+/* ---------- 部屋（ロビー）を開く ---------- */
 function openRoom(id){
+  offs.splice(0).forEach(f => f());
   roomId = id;
-  $("vNew").hidden = true; $("vRoom").hidden = false;
-  $("status").textContent = "部屋を開いています。";
-  // 参加者用のリンク：このページと同じ場所にある index.html に、部屋番号を付けたもの
   const base = location.origin + location.pathname.replace(/[^/]*$/, "");
   const link = `${base}?room=${id}`;
   $("code").textContent = id;
@@ -143,47 +595,77 @@ function openRoom(id){
     setTimeout(() => $("copy").textContent = "リンクをコピー", 2500);
   };
 
-  // 名簿：入室した順に並べる。誰かが入るたびに自動で更新される
-  if (membersRef) membersRef.off();
-  membersRef = db.ref(`rooms/${id}/members`).orderByChild("joinedAt");
-  membersRef.on("value", snap => {
-    const list = [];
-    snap.forEach(c => { list.push(c.val().name); });
+  // 参加者の名簿（入室した順）
+  const mRef = db.ref(`rooms/${id}/members`).orderByChild("joinedAt");
+  const onM = mRef.on("value", snap => {
+    const list = []; snap.forEach(c => { list.push(c.val().name); });
     $("members").innerHTML = "";
     for (const n of list) { const li = document.createElement("li"); li.textContent = n; $("members").appendChild(li); }
+    memberCount = list.length;
     $("count").textContent = `${list.length}人`;
     $("noMember").hidden = list.length > 0;
+    $("fitN").textContent = list.length; $("fitBox").hidden = list.length < 2;
   }, e => showErr("名簿の読み込み", e));
+  offs.push(() => mRef.off("value", onM));
+
+  // 大会設定（まだなければ設定画面へ）
+  const sRef = db.ref(`rooms/${id}/settings`);
+  let first = true;
+  const onS = sRef.on("value", snap => {
+    saved = snap.val();
+    renderSummary();
+    if (first) {
+      first = false;
+      $("status").textContent = "";
+      if (saved) showMode("room");
+      else { $("status").textContent = "部屋はできています。まず大会設定をしてください。"; showMode("wiz"); }
+    }
+  }, e => showErr("設定の読み込み", e));
+  offs.push(() => sRef.off("value", onS));
 }
 
-/* ------------------------------------------------------------
-   4. 起動：匿名ログイン → 前回の部屋があれば開く
------------------------------------------------------------- */
-$("status").textContent = "ログイン中…";
-const slow = setTimeout(() => { if ($("status").textContent) $("status").textContent += "（時間がかかっています。この表示のまま止まる場合は、この画面を送ってください）"; }, 10000);
-firebase.auth().signInAnonymously().then(async cred => {
-  $("status").textContent = "部屋を確認中…";
-  uid = cred.user.uid;
-  let saved = null;
-  try { saved = localStorage.getItem(KEY); } catch(e) {}
-  if (saved) {
-    const host = await db.ref("rooms/" + saved + "/hostUid").get();
-    if (host.val() === uid) { openRoom(saved); return; } // 自分が作った部屋なら再開
-  }
+/* ---------- ロビーに出す設定のまとめ ---------- */
+function renderSummary(){
+  if (!saved) { $("setSum").textContent = "まだ設定されていません。"; return; }
+  const keep = S; S = Object.assign({}, saved); // 計算を借りるため、一時的に保存済みの設定に切り替える
+  if (!Array.isArray(S.fmts)) S.fmts = ["add", "imp", "time"];
+  const sim = simulate(); S = keep;
+  const total = sim.reduce((a, x) => a + x.time, 0);
+  $("setSum").innerHTML = `<b>参加予定 ${saved.expected}人・回答時間 合計${minutes(total)}</b><ol>` +
+    sim.map(x => `<li>${esc(x.rev ? "敗者復活戦" : x.r.name)}：${x.matches}試合・1試合${perText(x)}・${esc(FMT[x.rule.fmt])}</li>`).join("") + "</ol>" +
+    (sim.some(x => x.warns.length) ? `<p class="warn" style="margin:8px 0 0">⚠ 確認が必要な項目があります。「大会設定を見直す」から確認してください。</p>` : "");
+}
+
+$("editSet").onclick = () => {
+  if (saved) { S = Object.assign(JSON.parse(JSON.stringify(saved)), {step: 1}); if (!Array.isArray(S.fmts)) S.fmts = ["add", "imp", "time"]; rid = Math.max(rid, ...S.rounds.map(r => r.id + 1)); }
   $("status").textContent = "";
-  $("vNew").hidden = false;
-}).catch(e => { $("status").textContent = ""; showErr("ログイン", e); });
-
-$("create").onclick = createRoom;
-
-// 作り直しは「2回押し」で確定（うっかり防止）
-let armed = false, tm;
-$("reset").onclick = () => {
-  const b = $("reset");
-  if (!armed) { armed = true; b.textContent = "もう一度押すと作り直します"; tm = setTimeout(() => { armed = false; b.textContent = "新しい部屋を作り直す"; }, 3000); return; }
-  clearTimeout(tm); armed = false; b.textContent = "新しい部屋を作り直す";
-  createRoom();
+  showMode("wiz");
 };
+$("fitMembers").onclick = () => { S.expected = memberCount; renderS1(); };
+
+// 作り直しは「2回押し」で確定：今の設定のまま、新しい部屋を作る
+let armedR = false, tmR;
+$("reset").onclick = async () => {
+  const b = $("reset");
+  if (!armedR) { armedR = true; b.textContent = "もう一度押すと作り直します"; tmR = setTimeout(() => { armedR = false; b.textContent = "新しい部屋を作り直す"; }, 3000); return; }
+  clearTimeout(tmR); armedR = false; b.textContent = "新しい部屋を作り直す";
+  try { openRoom(await createRoom(saved || settingsOf())); } catch (e) { showErr("部屋づくり", e); }
+};
+
+/* ---------- 起動：匿名ログイン → 前回の部屋があれば開く、なければ大会設定から ---------- */
+$("status").textContent = "ログイン中…";
+firebase.auth().signInAnonymously().then(async cred => {
+  myUid = cred.user.uid;
+  $("status").textContent = "部屋を確認中…";
+  let prev = null;
+  try { prev = localStorage.getItem(ROOM_KEY); } catch(e) {}
+  if (prev) {
+    const host = await db.ref("rooms/" + prev + "/hostUid").get();
+    if (host.val() === myUid) { openRoom(prev); return; }
+  }
+  $("status").textContent = "新しい大会を作ります。大会設定をして、最後に部屋を作ってください。";
+  showMode("wiz");
+}).catch(e => { $("status").textContent = ""; showErr("ログイン", e); });
 }
 </script>
 </body>
