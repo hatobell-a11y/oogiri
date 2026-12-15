@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大喜利 主催者</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+/* ===== 色とフォント（ほかのページとそろえる） ===== */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#17120f);--ink:light-dark(#1d1a16,#f3ede4);--sub:light-dark(#6b645b,#b4aa9c);
+  --red:#d6402b;--red2:light-dark(#b8321f,#ef6a54);--gold:#f2b705;
+  --line:light-dark(#e8e2d8,#3a312a);--card:light-dark(#faf6f0,#211a16)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:0 18px;font-weight:700}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.main{background:var(--red);border-color:var(--red);color:#fff}
+.danger{border-color:var(--red);color:var(--red2)}
+header{background:var(--red);color:#fff;padding:18px 16px}
+header h1{font:400 26px/1.1 "Dela Gothic One",sans-serif;margin:0;max-width:640px;margin-inline:auto}
+main{max-width:640px;margin:0 auto;padding:20px 16px 40px}
+h2{font:400 22px/1.2 "Dela Gothic One",sans-serif;margin:24px 0 10px}
+.desc{color:var(--sub);font-size:14px;margin:6px 0 0}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+#status{color:var(--sub)}
+#err{color:var(--red2);font-weight:700;white-space:pre-wrap}
+/* 部屋の情報 */
+#code{font:400 40px/1 "Dela Gothic One",sans-serif;letter-spacing:.12em;color:var(--red2)}
+#link{word-break:break-all;background:var(--card);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:8px}
+#qr{background:#fff;padding:14px;border-radius:14px;display:inline-block;margin-top:14px}
+#qr img,#qr canvas{display:block;width:220px;height:220px}
+/* 名簿 */
+#count{font-weight:700}
+#members{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#members li{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:700;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><h1>大喜利 主催者</h1></header>
+<main>
+  <p id="status">準備中…</p>
+  <p id="err"></p>
+
+  <!-- 部屋がまだないとき -->
+  <section id="vNew" hidden>
+    <h2>部屋を作る</h2>
+    <p>大会を始めるには、まず部屋を作ります。部屋を作ると、参加者に送る入室用のリンクとQRコードが出ます。</p>
+    <div class="acts"><button id="create" class="main">部屋を作る</button></div>
+  </section>
+
+  <!-- 部屋があるとき -->
+  <section id="vRoom" hidden>
+    <h2>入室用のリンク</h2>
+    <div>部屋番号 <span id="code"></span></div>
+    <div id="link"></div>
+    <div class="acts"><button id="copy" class="main">リンクをコピー</button></div>
+    <p class="desc">LINEなどで送るか、下のQRコードを会場で読み取ってもらってください。大会の途中からでも入室できます。</p>
+    <div id="qr"></div>
+
+    <h2>参加者 <span id="count"></span></h2>
+    <ul id="members"></ul>
+    <p class="desc" id="noMember">まだ誰も入室していません。</p>
+
+    <div class="acts" style="margin-top:36px"><button id="reset" class="danger">新しい部屋を作り直す</button></div>
+    <p class="desc">作り直すと、今の部屋とは別の新しい部屋になります（今の参加者は入り直しが必要です）。</p>
+  </section>
+</main>
+
+<!-- QRコードを作る部品 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- Firebase の部品 -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+{
+/* ------------------------------------------------------------
+   1. Firebase につなぐ
+------------------------------------------------------------ */
+firebase.initializeApp({
+  apiKey: "AIzaSyAJNkX5qSv5XBHVxrXdGCp_jOSjDo8jl5c",
+  authDomain: "oogiri-tournament-3d55d.firebaseapp.com",
+  databaseURL: "https://oogiri-tournament-3d55d-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "oogiri-tournament-3d55d",
+  storageBucket: "oogiri-tournament-3d55d.firebasestorage.app",
+  messagingSenderId: "130234592701",
+  appId: "1:130234592701:web:ca28fa872e3ffff1bc76d4"
+});
+const db = firebase.database();
+const $ = id => document.getElementById(id);
+const showErr = (where, e) => { $("err").textContent += `${where}：${e.code || ""} ${e.message || e}\n`; };
+
+let uid = null, roomId = null, membersRef = null;
+const KEY = "oogiri-host-room"; // この端末で主催している部屋の番号を覚えておく
+
+/* ------------------------------------------------------------
+   2. 部屋番号を作る（まぎらわしい 0/O, 1/I は使わない）
+------------------------------------------------------------ */
+const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const makeId = () => Array.from({length: 6}, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join("");
+
+async function createRoom(){
+  $("create").disabled = true;
+  try {
+    // 万一、同じ番号の部屋があったら作り直す
+    let id, snap;
+    do { id = makeId(); snap = await db.ref("rooms/" + id + "/hostUid").get(); } while (snap.exists());
+    await db.ref("rooms/" + id).set({hostUid: uid, createdAt: firebase.database.ServerValue.TIMESTAMP, status: "lobby"});
+    try { localStorage.setItem(KEY, id); } catch(e) {}
+    openRoom(id);
+  } catch (e) { showErr("部屋づくり", e); }
+  $("create").disabled = false;
+}
+
+/* ------------------------------------------------------------
+   3. 部屋を表示する（リンク・QRコード・名簿）
+------------------------------------------------------------ */
+function openRoom(id){
+  roomId = id;
+  $("vNew").hidden = true; $("vRoom").hidden = false;
+  $("status").textContent = "部屋を開いています。";
+  // 参加者用のリンク：このページと同じ場所にある index.html に、部屋番号を付けたもの
+  const base = location.origin + location.pathname.replace(/[^/]*$/, "");
+  const link = `${base}?room=${id}`;
+  $("code").textContent = id;
+  $("link").textContent = link;
+  $("qr").innerHTML = "";
+  try { new QRCode($("qr"), {text: link, width: 440, height: 440, correctLevel: QRCode.CorrectLevel.M}); }
+  catch (e) { $("qr").textContent = "QRコードを作れませんでした"; }
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(link); $("copy").textContent = "コピーしました！"; }
+    catch (e) { $("copy").textContent = "上のリンクを長押しでコピーしてください"; }
+    setTimeout(() => $("copy").textContent = "リンクをコピー", 2500);
+  };
+
+  // 名簿：入室した順に並べる。誰かが入るたびに自動で更新される
+  if (membersRef) membersRef.off();
+  membersRef = db.ref(`rooms/${id}/members`).orderByChild("joinedAt");
+  membersRef.on("value", snap => {
+    const list = [];
+    snap.forEach(c => { list.push(c.val().name); });
+    $("members").innerHTML = "";
+    for (const n of list) { const li = document.createElement("li"); li.textContent = n; $("members").appendChild(li); }
+    $("count").textContent = `${list.length}人`;
+    $("noMember").hidden = list.length > 0;
+  }, e => showErr("名簿の読み込み", e));
+}
+
+/* ------------------------------------------------------------
+   4. 起動：匿名ログイン → 前回の部屋があれば開く
+------------------------------------------------------------ */
+firebase.auth().signInAnonymously().then(async cred => {
+  uid = cred.user.uid;
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch(e) {}
+  if (saved) {
+    const host = await db.ref("rooms/" + saved + "/hostUid").get();
+    if (host.val() === uid) { openRoom(saved); return; } // 自分が作った部屋なら再開
+  }
+  $("status").textContent = "";
+  $("vNew").hidden = false;
+}).catch(e => { $("status").textContent = ""; showErr("ログイン", e); });
+
+$("create").onclick = createRoom;
+
+// 作り直しは「2回押し」で確定（うっかり防止）
+let armed = false, tm;
+$("reset").onclick = () => {
+  const b = $("reset");
+  if (!armed) { armed = true; b.textContent = "もう一度押すと作り直します"; tm = setTimeout(() => { armed = false; b.textContent = "新しい部屋を作り直す"; }, 3000); return; }
+  clearTimeout(tm); armed = false; b.textContent = "新しい部屋を作り直す";
+  createRoom();
+};
+}
+</script>
+</body>
+</html>
