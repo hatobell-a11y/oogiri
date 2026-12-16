@@ -324,8 +324,8 @@ function simulate(){
     const last = i === S.rounds.length - 1;
     // 敗者復活戦がこのラウンドの前に入るなら、ここで計算して人数を足す
     if (S.revival.on && S.revival.before === r.id && i > 0) {
-      const R = S.revival.rule, cap = CAP[R.fmt];
-      if (people === null || losers === null || !cap || !ok(S.revival.count)) {
+      const R = S.revival.rule, cap = CAP[R.fmt] || 7; // 採点形式が未選択のうちは、仮に7人で分ける
+      if (people === null || losers === null || !ok(S.revival.count)) {
         out.push({rev: true, people: losers, matches: null, perMin: null, perMax: null, next: null, rule: R, time: 0, warns: [], incomplete: true});
         people = null;
       } else {
@@ -533,7 +533,7 @@ function updateFlow(){
 // トーナメント表：ラウンドを列にして左から右へ並べる。矛盾があれば「組めません」と理由を出す
 function drawBracket(sim){
   if (!S.rounds.length || !ok(S.expected) || sim.some(x => x.incomplete)) {
-    const need = missingItems().filter(m => !m.includes("：") || /試合数|勝ち上がり人数|入れる位置|勝ち抜け人数|採点形式/.test(m));
+    const need = missingItems().filter(m => !m.includes("：") || /試合数|勝ち上がり人数|入れる位置|勝ち抜け人数/.test(m)); // 採点形式は②で選ぶので、ここでは求めない
     return `<div class="ng" style="border-color:var(--line)"><b>入力するとトーナメント表が出ます</b><ul>${need.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>`;
   }
   const problems = [];
