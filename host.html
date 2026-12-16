@@ -891,7 +891,8 @@ function stagesOf(st){
 const stageNow = () => stagesOf(saved)[game ? game.stage : 0] || {name: "ラウンド", rule: {fmt: "add", nOdai: 2, timer: 4}};
 const nameOf = u => memberMap[u] || "（退出した人）";
 const arr = x => Array.isArray(x) ? x : x ? Object.values(x) : []; // データベースの配列は空だと消えるので、安全に配列にする
-const groupsOf = () => arr(game && game.groups).map(arr);
+// 試合ごとの出場者。Firebase は空の一覧を保存しないので、試合の数だけ枠を作り、消えた枠は0人として扱う
+const groupsOf = () => { const raw = (game && game.groups) || {}; return Array.from({length: arr(game && game.st).length}, (_, i) => arr(raw[i])); };
 const matchKey = i => `${game.stage}-${i}`;
 
 // 確認の小窓（「本当に進めますか？」）
@@ -971,6 +972,13 @@ function renderGame(){
     $("gProg").innerHTML = `<p class="stageName">${esc(st.name)}</p><div class="box"><b>${esc(st.name)}の全試合が終わりました。</b><p class="desc">勝ち上がりの確定と次のラウンドへの進行は、このあとの段階（③-2・④）で作ります。</p></div>`;
     return;
   }
+  if (!groups[next].length) { // 出場者がいない試合（古い振り分けなど）：飛ばせるようにする
+    $("gProg").innerHTML = `<p class="stageName">${esc(st.name)}</p><div class="box"><b>第${next + 1}試合に出場者がいません。</b>
+      <p class="desc">この試合を飛ばして次へ進むか、「一覧」タブの「大会をはじめからやり直す」で振り分け直してください。</p>
+      <button id="skipMatch" class="bigBtn" style="margin-top:8px">第${next + 1}試合を飛ばす</button></div>`;
+    $("skipMatch").onclick = async () => { const stA = arr(game.st); stA[next] = "ended"; await db.ref(`rooms/${roomId}/game/st`).set(stA); };
+    return;
+  }
   $("gProg").innerHTML = `<p class="stageName">${esc(st.name)}</p>
     <div class="box"><h3>次は 第${next + 1}試合 <span class="tag">${esc(FMT[st.rule.fmt])}・${st.rule.nOdai}題×${st.rule.timer}分</span></h3>
     <div class="chips">${groups[next].map(u => `<span class="chip pl">${esc(nameOf(u))}</span>`).join("")}</div></div>
@@ -1008,7 +1016,9 @@ function renderAssign(st){
     sel = null; await db.ref(`rooms/${roomId}/game/groups`).set(randomGroups(memberOrder, groups.length));
   };
   $("fixAssign").onclick = async () => {
-    const bad = groupsOf().some(g => g.length < 2);
+    const gs = groupsOf(), empty = gs.findIndex(g => g.length === 0);
+    if (empty >= 0) { await ask(`第${empty + 1}試合に誰もいません。\n出場者を移すか、「もう一度ランダムに振り分ける」を押してください。`); return; }
+    const bad = gs.some(g => g.length < 2);
     if (!await ask((bad ? "⚠ 2人未満の試合があります。\n" : "") + `この振り分けで確定して、${st.name}を始めます。`)) return;
     sel = null; await db.ref(`rooms/${roomId}/game/phase`).set("ready");
   };

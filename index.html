@@ -371,7 +371,8 @@ function draw(){
   const box = $("lobbyBody");
   if (!(game && game.cur >= 0 && live && amJudge)) { box.dataset.sig = ""; unmountJudge(); }
   const stage = game ? stagesOf(settings)[game.stage] : null;
-  const groups = game ? arr(game.groups).map(arr) : [];
+  // 試合ごとの出場者（Firebase は空の一覧を保存しないので、試合の数だけ枠を作る）
+  const groups = game ? Array.from({length: arr(game.st).length}, (_, i) => arr((game.groups || {})[i])) : [];
   const myMatch = groups.findIndex(g => g.includes(uid));
   // 大会が始まる前、または振り分け中
   if (!game || game.phase === "assign" || !stage) {
