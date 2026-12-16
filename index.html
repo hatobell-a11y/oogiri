@@ -167,7 +167,7 @@ function enterLobby(name){
    入室後：大会の進行を見張って、画面を切り替える
 ------------------------------------------------------------ */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const FMT = {one: "④ 通常加点", imp: "② 印象審査", add: "① 無限加点", time: "③ 時間審査", duel: "⑤ 決闘審査", tour: "⑥ 大喜る26"}; // 採点形式の名前（並び順もこの順で表示）
+const FMT = {one: "通常加点", imp: "印象審査", add: "無限加点", time: "時間審査", duel: "決闘審査", tour: "大喜る26"}; // 採点形式の名前（並び順もこの順で表示）
 const PER_ANSWER = ["one", "duel", "tour"];
 const arr = x => Array.isArray(x) ? x : x ? Object.values(x) : [];
 let settings = null, game = null, live = null, members = {}, amJudge = false;

@@ -280,7 +280,7 @@ window.addEventListener("unhandledrejection", e => { const el = document.getElem
 const KEY = "oogiri-setup-draft"; // 作業中の大会設定を、この端末に一時保存する場所
 const CAP = {add: 7, imp: 7, time: 4, one: 7, duel: 2, tour: 7}; // 採点形式ごとの1試合の上限人数
 const NUMS = ["一", "二", "三", "四", "五", "六"];             // ラウンド名に使う漢数字
-const FMT = {one: "④ 通常加点", imp: "② 印象審査", add: "① 無限加点", time: "③ 時間審査", duel: "⑤ 決闘審査", tour: "⑥ 大喜る26"}; // 採点形式の名前（並び順もこの順で表示）
+const FMT = {one: "通常加点", imp: "印象審査", add: "無限加点", time: "時間審査", duel: "決闘審査", tour: "大喜る26"}; // 採点形式の名前（並び順もこの順で表示）
 const ALL_FMTS = Object.keys(FMT);
 const PER_ANSWER = ["one", "duel", "tour"]; // 回答ごとに判定する形式
 const newRule = () => ({fmt: "add", limit: 3, ranked: true, vpts: [3, 2, 1], hold: 5,
@@ -335,9 +335,9 @@ function simulate(){
     const warns = [];
     if (perMax > CAP[r.rule.fmt]) warns.push(`1試合${perMax}人は${FMT[r.rule.fmt]}の上限（${CAP[r.rule.fmt]}人）を超えています`);
     if (perMin < 2) warns.push("1試合の人数が2人未満です");
-    if (r.rule.fmt === "duel" && perMin !== 2) warns.push("⑤ 決闘審査は1試合2人ちょうどにしてください");
-    if (r.rule.fmt === "duel" && !last && r.adv !== 1) warns.push("⑤ 決闘審査の勝ち上がりは1人にしてください");
-    if (r.rule.fmt === "tour" && S.expected - perMax < 6) warns.push(`⑥ は審査員6人が必要ですが、出場者を除くと${S.expected - perMax}人しかいません`);
+    if (r.rule.fmt === "duel" && perMin !== 2) warns.push("決闘審査は1試合2人ちょうどにしてください");
+    if (r.rule.fmt === "duel" && !last && r.adv !== 1) warns.push("決闘審査の勝ち上がりは1人にしてください");
+    if (r.rule.fmt === "tour" && S.expected - perMax < 6) warns.push(`大喜る26は審査員6人が必要ですが、出場者を除くと${S.expected - perMax}人しかいません`);
     if (!last && r.adv >= perMin) warns.push("勝ち上がり人数が1試合の人数以上です（全員が勝ち上がってしまいます）");
     out.push({r, i, last, people, matches: r.matches, perMin, perMax, next, rule: r.rule,
       time: r.rule.timer * r.rule.nOdai * r.matches, warns});
@@ -1039,7 +1039,7 @@ function turnHTML(st, players){
     return `<div class="box turnBox"><h3>いまの回答 <span class="tag">採点 ${got.length}/${J.length}</span></h3>
       <div class="turnWho">${esc(nameOf(t.who))}</div>
       <p class="desc">まだ：${J.filter(u => !got.includes(u)).map(u => esc(judgesNow[u])).join("、") || "なし"}</p>
-      ${R.fmt === "tour" ? `<p class="desc">⑥は6人そろうまで待ちます。押せない人がいるときは、審査員を交代してください。</p>` : `<button id="closeTurn" class="bigBtn">締め切る（選択画面に戻る）</button>`}</div>`;
+      ${R.fmt === "tour" ? `<p class="desc">大喜る26は6人そろうまで待ちます。押せない人がいるときは、審査員を交代してください。</p>` : `<button id="closeTurn" class="bigBtn">締め切る（選択画面に戻る）</button>`}</div>`;
   }
   const cnt = {}; for (const x of Object.values(turnsNow || {})) if (x.oi === live.odai) cnt[x.who] = (cnt[x.who] || 0) + 1;
   return `<div class="box"><h3>回答した人を選ぶ</h3><div class="pickGrid">${players.map(u => `<button class="pick" data-who="${esc(u)}">${esc(nameOf(u))}<small>このお題 ${cnt[u] || 0}回答</small></button>`).join("")}</div></div>`;
