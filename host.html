@@ -174,7 +174,7 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
   <div class="bracketBox"><h3>トーナメント表</h3><p class="desc">横にスクロールできます。</p><div id="br3"></div></div>
 
   <div class="acts"><button data-go="2">← ルールに戻る</button><button id="finish" class="main">設定を完了する</button></div>
-  <p class="desc" style="margin-top:14px" id="sampleNote">※ 最初に入っている構成とルールはサンプルです。作業中の内容はこの端末に一時保存され、「設定を完了する」で部屋に保存されます。</p>
+  <p class="desc" style="margin-top:14px" id="sampleNote">作業中の内容はこの端末に一時保存され、「設定を完了する」で部屋に保存されます。</p>
 </div></section>
 </div>
 
@@ -277,7 +277,7 @@ window.addEventListener("unhandledrejection", e => { const el = document.getElem
 /* ------------------------------------------------------------
    1. データ（大会の設定）
 ------------------------------------------------------------ */
-const KEY = "oogiri-setup-draft"; // 作業中の大会設定を、この端末に一時保存する場所
+const KEY = "oogiri-setup-draft2"; // 作業中の大会設定を、この端末に一時保存する場所
 const CAP = {add: 7, imp: 7, time: 4, one: 7, duel: 2, tour: 7}; // 採点形式ごとの1試合の上限人数
 const NUMS = ["一", "二", "三", "四", "五", "六"];             // ラウンド名に使う漢数字
 const FMT = {one: "通常加点", imp: "印象審査", add: "無限加点", time: "時間審査", duel: "決闘審査", tour: "大喜る26"}; // 採点形式の名前（並び順もこの順で表示）
@@ -291,19 +291,19 @@ const newRule = () => ({fmt: "add", limit: 3, ranked: true, vpts: [3, 2, 1], hol
 // 古い設定に、あとから増えた項目を足す
 const fillRule = R => { const d = newRule(); for (const k in d) if (R[k] === undefined) R[k] = d[k]; if (!Array.isArray(R.tiers)) R.tiers = d.tiers; return R; };
 let rid = 10; // ラウンドに付ける番号（通し番号）
+// 新しい大会の設定は、すべて空欄（未選択）から始める
+const blankRule = () => ({fmt: null, limit: null, ranked: null, vpts: [null, null, null], hold: null,
+  mark: null, tiers: [{min: 0, pts: null}], ippon: null, topN: null,
+  nOdai: null, timer: null, target: null, type: null, pts: [null, null, null], tie: null});
 const sample = () => ({
-  step: 1, done: false, expected: 24,
-  rounds: [
-    {id: 1, name: "一回戦", matches: 4, adv: 2, rule: newRule()},
-    {id: 2, name: "準決勝", matches: 2, adv: 2, rule: Object.assign(newRule(), {fmt: "time", timer: 3})},
-    {id: 3, name: "決勝",   matches: 1, adv: 1, rule: Object.assign(newRule(), {fmt: "imp", nOdai: 3})}
-  ],
-  revival: {on: true, before: 3, count: 1, rule: Object.assign(newRule(), {nOdai: 1})}
+  step: 1, done: false, expected: null,
+  rounds: [],
+  revival: {on: false, before: null, count: null, rule: blankRule()}
 });
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 S = S || sample();
-rid = Math.max(rid, ...S.rounds.map(r => r.id + 1));
+rid = Math.max(rid, 10, ...S.rounds.map(r => r.id + 1));
 if (!Array.isArray(S.fmts) || !S.fmts.length) S.fmts = [...ALL_FMTS]; // この大会で使う採点形式
 S.rounds.forEach(r => fillRule(r.rule)); fillRule(S.revival.rule);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
@@ -315,20 +315,32 @@ const minutes = m => m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? (m % 60) +
 /* ------------------------------------------------------------
    2. 人数と時間の計算（大会の流れを最初から順にたどる）
 ------------------------------------------------------------ */
+const ok = x => typeof x === "number" && x > 0; // 入力済みの数字か
+const T0 = R => (R.timer || 0) * (R.nOdai || 0);  // 1試合の回答時間（未入力なら0）
 function simulate(){
-  let people = S.expected, losers = 0;
+  let people = ok(S.expected) ? S.expected : null, losers = 0; // null = まだ計算できない
   const out = [];
   S.rounds.forEach((r, i) => {
     const last = i === S.rounds.length - 1;
     // 敗者復活戦がこのラウンドの前に入るなら、ここで計算して人数を足す
     if (S.revival.on && S.revival.before === r.id && i > 0) {
       const R = S.revival.rule, cap = CAP[R.fmt];
+      if (people === null || losers === null || !cap || !ok(S.revival.count)) {
+        out.push({rev: true, people: losers, matches: null, perMin: null, perMax: null, next: null, rule: R, time: 0, warns: [], incomplete: true});
+        people = null;
+      } else {
       const m = Math.max(1, Math.ceil(losers / cap));
       const revived = Math.min(losers, m * S.revival.count);
       out.push({rev: true, people: losers, matches: m, perMin: Math.floor(losers / m), perMax: Math.ceil(losers / m),
-        next: revived, rule: R, time: R.timer * R.nOdai * m,
+        next: revived, rule: R, time: T0(R) * m,
         warns: losers === 0 ? ["敗者復活戦の対象者がいません"] : S.revival.count >= Math.floor(losers / m) ? ["復活人数が1試合の人数以上です"] : []});
       people += revived; losers -= revived;
+      }
+    }
+    if (people === null || !ok(r.matches) || (!last && !ok(r.adv))) {
+      out.push({r, i, last, people, matches: r.matches, perMin: null, perMax: null, next: null, rule: r.rule,
+        time: T0(r.rule) * (r.matches || 0), warns: [], incomplete: true});
+      people = null; losers = null; return;
     }
     const perMin = Math.floor(people / r.matches), perMax = Math.ceil(people / r.matches);
     const next = last ? 0 : r.matches * r.adv;
@@ -340,12 +352,48 @@ function simulate(){
     if (r.rule.fmt === "tour" && S.expected - perMax < 6) warns.push(`大喜る26は審査員6人が必要ですが、出場者を除くと${S.expected - perMax}人しかいません`);
     if (!last && r.adv >= perMin) warns.push("勝ち上がり人数が1試合の人数以上です（全員が勝ち上がってしまいます）");
     out.push({r, i, last, people, matches: r.matches, perMin, perMax, next, rule: r.rule,
-      time: r.rule.timer * r.rule.nOdai * r.matches, warns});
+      time: T0(r.rule) * r.matches, warns});
     if (!last) { losers += people - next; people = next; }
   });
   return out;
 }
-const perText = x => x.perMin === x.perMax ? `${x.perMax}人` : `${x.perMin}〜${x.perMax}人`;
+const perText = x => x.perMin === null || x.perMin === undefined ? "？人" : x.perMin === x.perMax ? `${x.perMax}人` : `${x.perMin}〜${x.perMax}人`;
+
+// まだ入力・選択されていない項目の一覧（これが空になるまで設定は完了できない）
+function missingItems(){
+  const m = [];
+  if (!ok(S.expected)) m.push("参加予定人数");
+  if (!S.rounds.length) m.push("ラウンドの数");
+  const ruleMiss = (name, R) => {
+    const x = [];
+    if (!R.fmt) { m.push(`${name}：採点形式`); return; }
+    if (R.fmt === "imp") { if (!R.limit) x.push("選べる人数"); if (R.ranked === null) x.push("順位づけ"); else if (R.ranked && R.vpts.slice(0, R.limit || 0).some(v => v === null)) x.push("順位の配点"); }
+    if (R.fmt === "time" && !ok(R.hold)) x.push("長押しの上限");
+    if (R.fmt === "one") { if (!R.mark) x.push("採点の仕方"); if (R.tiers.some(t => t.pts === null || t.min === null)) x.push("得点表"); }
+    if (R.fmt === "duel" && !ok(R.ippon)) x.push("一本勝ちの人数");
+    if (R.fmt === "tour" && !ok(R.topN)) x.push("上位◯回答");
+    if (!ok(R.nOdai)) x.push("題数");
+    if (!ok(R.timer)) x.push("1題の時間");
+    if (R.fmt !== "duel") {
+      if (!R.target) x.push("判定対象");
+      if (!R.type) x.push("ルール詳細");
+      else if (R.type === "rank") { if (R.pts.some(v => v === null)) x.push("試合の順位の配点"); if (!R.tie) x.push("同点のとき"); }
+    }
+    if (x.length) m.push(`${name}：${x.join("・")}`);
+  };
+  S.rounds.forEach((r, i) => {
+    const last = i === S.rounds.length - 1;
+    if (!ok(r.matches)) m.push(`${r.name}：試合数`);
+    if (!last && !ok(r.adv)) m.push(`${r.name}：勝ち上がり人数`);
+  });
+  if (S.revival.on && S.rounds.length > 1) {
+    if (!S.rounds.slice(1).some(r => r.id === S.revival.before)) m.push("敗者復活戦：入れる位置");
+    if (!ok(S.revival.count)) m.push("敗者復活戦：勝ち抜け人数");
+  }
+  S.rounds.forEach(r => ruleMiss(r.name, r.rule));
+  if (S.revival.on && S.rounds.length > 1) ruleMiss("敗者復活戦", S.revival.rule);
+  return m;
+}
 
 /* ------------------------------------------------------------
    3. ルール設定の部品（ラウンドと敗者復活戦で共通）
@@ -354,7 +402,7 @@ const perText = x => x.perMin === x.perMax ? `${x.perMax}人` : `${x.perMin}〜$
 const seg = (r, k, cur, opts) => `<div class="seg">${opts.map(([v, l]) =>
   `<button data-r="${r}" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join("")}</div>`;
 const num = (r, k, v, label, unit, min, max, i) =>
-  `<label>${label} <input type="number" data-r="${r}" data-k="${k}"${i !== undefined ? ` data-i="${i}"` : ""} value="${v}" min="${min}" max="${max}" inputmode="numeric"> ${unit}</label>`;
+  `<label>${label} <input type="number" data-r="${r}" data-k="${k}"${i !== undefined ? ` data-i="${i}"` : ""} value="${v ?? ""}" min="${min}" max="${max}" inputmode="numeric"> ${unit}</label>`;
 
 function ruleHTML(r, R){
   fillRule(R);
@@ -368,13 +416,14 @@ function ruleHTML(r, R){
   if (R.fmt === "one") {
     h += `<p class="desc">主催者が回答者を選ぶたびに、審査員がその回答を採点します。</p><h3>採点の仕方</h3>` + seg(r, "mark", R.mark, [["ox", "○×"], ["score", "0〜3点"]]);
     const unit = R.mark === "ox" ? "人" : "点", what = R.mark === "ox" ? "○の人数" : "合計点";
-    const T = [...R.tiers].sort((a, b) => a.min - b.min);
+    const T = [...R.tiers].sort((a, b) => (a.min ?? 999) - (b.min ?? 999));
     h += `<h3>1回答の得点表（${what} → 得点）</h3><div class="tiers">` + T.map((t, i) => {
-      const hi = T[i + 1] ? T[i + 1].min - 1 : null;
+      const hi = T[i + 1] && T[i + 1].min !== null ? T[i + 1].min - 1 : null;
+      if (i > 0 && t.min === null) return `<div class="num tierRow"><span class="tr">（${what}を入れてください）</span><label><input type="number" data-r="${r}" data-k="tiers" data-i="${R.tiers.indexOf(t)}" data-f="min" value="" min="1" max="99" inputmode="numeric"> ${unit}以上</label><label>→ <input type="number" data-r="${r}" data-k="tiers" data-i="${R.tiers.indexOf(t)}" data-f="pts" value="${t.pts ?? ""}" min="0" max="99" inputmode="numeric"> 点</label><button class="mv" data-r="${r}" data-tdel="${R.tiers.indexOf(t)}" aria-label="この行を消す">✕</button></div>`;
       const range = i === 0 ? `${hi === null ? "すべて" : hi + unit + "以下"}` : hi === null ? `${t.min}${unit}以上` : hi === t.min ? `${t.min}${unit}` : `${t.min}〜${hi}${unit}`;
       return `<div class="num tierRow"><span class="tr">${range}</span>` +
-        (i === 0 ? "" : `<label><input type="number" data-r="${r}" data-k="tiers" data-i="${R.tiers.indexOf(t)}" data-f="min" value="${t.min}" min="1" max="99" inputmode="numeric"> ${unit}以上</label>`) +
-        `<label>→ <input type="number" data-r="${r}" data-k="tiers" data-i="${R.tiers.indexOf(t)}" data-f="pts" value="${t.pts}" min="0" max="99" inputmode="numeric"> 点</label>` +
+        (i === 0 ? "" : `<label><input type="number" data-r="${r}" data-k="tiers" data-i="${R.tiers.indexOf(t)}" data-f="min" value="${t.min ?? ""}" min="1" max="99" inputmode="numeric"> ${unit}以上</label>`) +
+        `<label>→ <input type="number" data-r="${r}" data-k="tiers" data-i="${R.tiers.indexOf(t)}" data-f="pts" value="${t.pts ?? ""}" min="0" max="99" inputmode="numeric"> 点</label>` +
         (i === 0 ? "" : `<button class="mv" data-r="${r}" data-tdel="${R.tiers.indexOf(t)}" aria-label="この行を消す">✕</button>`) + `</div>`;
     }).join("") + `</div><button class="mv" data-r="${r}" data-tadd="1">＋ 行を足す</button><p class="desc">試合の点は、回答ごとの得点の合計です。</p>`;
   }
@@ -397,7 +446,7 @@ function ruleHTML(r, R){
   return h;
 }
 const ruleOf = r => r === "rev" ? S.revival.rule : S.rounds[+r].rule;
-const ruleShort = R => FMT[R.fmt] +
+const ruleShort = R => (FMT[R.fmt] || "採点形式：未選択") +
   (R.fmt === "imp" ? `（${R.limit}人${R.ranked ? "・順位あり" : ""}）` : R.fmt === "time" ? `（長押し最大${R.hold}秒）` :
    R.fmt === "one" ? `（${R.mark === "ox" ? "○×" : "0〜3点"}）` : R.fmt === "duel" ? `（一本勝ち${R.ippon}人以上）` : R.fmt === "tour" ? `（上位${R.topN}回答）` : "") +
   (R.fmt === "duel" ? "" : ` / ${R.target === "each" ? "お題ごと" : "全体"}・${R.type === "count" ? "合計" : "順位配点 " + R.pts.join("/")}`);
@@ -419,16 +468,15 @@ function renderS1(){
     <div class="rdHead"><b style="font-size:18px">${esc(r.name)}</b>
 </div>
     <div class="num" style="margin-top:10px">
-      <label>試合数 <input id="rm${r.id}" type="number" data-i="${i}" data-f="matches" min="1" max="20" value="${r.matches}" inputmode="numeric"></label>
+      <label>試合数 <input id="rm${r.id}" type="number" data-i="${i}" data-f="matches" min="1" max="20" value="${r.matches ?? ""}" inputmode="numeric"></label>
       ${i === S.rounds.length - 1 ? `<span class="desc" style="margin:0">最終ラウンド（優勝が決まる）</span>`
-        : `<label>各試合の上位 <input id="ra${r.id}" type="number" data-i="${i}" data-f="adv" min="1" max="6" value="${r.adv}" inputmode="numeric"> 人が勝ち上がり</label>`}
+        : `<label>各試合の上位 <input id="ra${r.id}" type="number" data-i="${i}" data-f="adv" min="1" max="6" value="${r.adv ?? ""}" inputmode="numeric"> 人が勝ち上がり</label>`}
     </div>
     <p class="flow" id="fl${r.id}"></p></div>`).join("");
   $("revOn").checked = S.revival.on;
-  $("revBefore").innerHTML = S.rounds.slice(1).map(r => `<option value="${r.id}">${esc(r.name)}の前</option>`).join("");
-  if (!S.rounds.slice(1).some(r => r.id === S.revival.before) && S.rounds[1]) S.revival.before = S.rounds[S.rounds.length - 1].id;
-  $("revBefore").value = S.revival.before;
-  $("revCount").value = S.revival.count;
+  renderRevOptions();
+  $("revCount").value = S.revival.count ?? "";
+  $("revOn").disabled = S.rounds.length < 2; // 敗者復活戦はラウンドが2つ以上のときだけ
   $("revOpts").hidden = !S.revival.on;
   updateFlow();
 }
@@ -436,8 +484,8 @@ function renderS1(){
 // ルール画面のカードに、そのラウンドの1試合あたりの人数を出す（①全体の構成の計算から）
 function setInfo(id, x, tail){
   const el = $(id), sm = $(id + "s"); if (!el) return;
-  el.innerHTML = `1試合あたり <b>${perText(x)}</b>　<span style="font-weight:400">${x.matches}試合・${tail}</span>`;
-  if (sm) sm.textContent = `${x.matches}試合・1試合${perText(x)}`;
+  el.innerHTML = `1試合あたり <b>${perText(x)}</b>　<span style="font-weight:400">${x.matches ?? "？"}試合・${tail}</span>`;
+  if (sm) sm.textContent = `${x.matches ?? "？"}試合・1試合${perText(x)}`;
   // 1試合の人数が上限を超える採点形式は選べないようにする（今選んでいる形式はそのまま、警告で知らせる）
   el.closest(".body").querySelectorAll('button[data-k="fmt"]').forEach(b => {
     const over = x.perMax > CAP[b.dataset.v] && b.getAttribute("aria-pressed") !== "true";
@@ -453,15 +501,22 @@ function updateFlow(){
   for (const x of sim) {
     total += x.time; warnCount += x.warns.length;
     const w = x.warns.map(t => `<br><span class="warn">⚠ ${esc(t)}</span>`).join("");
+    const tmT = x => `このラウンドの所要時間 <b>${minutes(x.time)}</b>（${x.rule.timer ?? "？"}分×${x.rule.nOdai ?? "？"}題×${x.matches ?? "？"}試合）`;
+    if (x.incomplete) {
+      const msg = `<span class="desc">人数や試合数を入れると、ここに人数の流れが出ます。</span>`;
+      if (x.rev) { $("revFlow").innerHTML = msg; const t = $("tm-rev"); if (t) t.innerHTML = tmT(x); const h = $("hd-rev"); if (h) h.textContent = minutes(x.time); setInfo("in-rev", x, "人数は未確定"); }
+      else { const f = $("fl" + x.r.id); if (f) f.innerHTML = msg; const t = $("tm" + x.r.id); if (t) t.innerHTML = tmT(x); const h = $("hd" + x.r.id); if (h) h.textContent = minutes(x.time); setInfo("in" + x.r.id, x, "人数は未確定"); }
+      continue;
+    }
     if (x.rev) {
       $("revFlow").innerHTML = `対象 <b>${x.people}人</b> → ${x.matches}試合（1試合${perText(x)}）→ <b>${x.next}人</b>が復活` + w;
-      const t = $("tm-rev"); if (t) t.innerHTML = `このラウンドの所要時間 <b>${minutes(x.time)}</b>（${x.rule.timer}分×${x.rule.nOdai}題×${x.matches}試合）`;
+      const t = $("tm-rev"); if (t) t.innerHTML = tmT(x);
       const h = $("hd-rev"); if (h) h.textContent = minutes(x.time);
       setInfo("in-rev", x, `上位${S.revival.count}人が復活`);
     } else {
       const f = $("fl" + x.r.id);
       if (f) f.innerHTML = `<b>${x.people}人</b> → 1試合${perText(x)}` + (x.last ? " → 優勝決定" : ` → <b>${x.next}人</b>が次へ`) + w;
-      const t = $("tm" + x.r.id); if (t) t.innerHTML = `このラウンドの所要時間 <b>${minutes(x.time)}</b>（${x.rule.timer}分×${x.rule.nOdai}題×${x.matches}試合）` + w;
+      const t = $("tm" + x.r.id); if (t) t.innerHTML = tmT(x) + w;
       const h = $("hd" + x.r.id); if (h) h.textContent = minutes(x.time);
       setInfo("in" + x.r.id, x, x.last ? "優勝決定" : `上位${x.r.adv}人が勝ち上がり`);
     }
@@ -477,6 +532,10 @@ function updateFlow(){
 
 // トーナメント表：ラウンドを列にして左から右へ並べる。矛盾があれば「組めません」と理由を出す
 function drawBracket(sim){
+  if (!S.rounds.length || !ok(S.expected) || sim.some(x => x.incomplete)) {
+    const need = missingItems().filter(m => !m.includes("：") || /試合数|勝ち上がり人数|入れる位置|勝ち抜け人数|採点形式/.test(m));
+    return `<div class="ng" style="border-color:var(--line)"><b>入力するとトーナメント表が出ます</b><ul>${need.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>`;
+  }
   const problems = [];
   for (const x of sim) for (const w of x.warns) problems.push(`${x.rev ? "敗者復活戦" : x.r.name}：${w}`);
   if (S.expected < 2) problems.push("参加予定人数が2人未満です");
@@ -525,11 +584,13 @@ function renderS3(){
   const {sim, total, warnCount} = updateFlow();
   $("sumTable").tBodies[0].innerHTML = sim.map(x => `<tr class="${x.rev ? "revRow" : ""}">
     <td><b>${esc(x.rev ? "敗者復活戦" : x.r.name)}</b></td>
-    <td>${x.matches}試合・1試合${perText(x)}<br>${x.rev ? `${x.next}人が復活` : x.last ? "優勝決定" : `上位${x.r.adv}人が勝ち上がり`}</td>
-    <td>${esc(ruleShort(x.rule))}<br>${x.rule.nOdai}題×${x.rule.timer}分</td>
+    <td>${x.matches ?? "？"}試合・1試合${perText(x)}<br>${x.rev ? `${x.next ?? "？"}人が復活` : x.last ? "優勝決定" : `上位${x.r.adv ?? "？"}人が勝ち上がり`}</td>
+    <td>${esc(ruleShort(x.rule))}<br>${x.rule.nOdai ?? "？"}題×${x.rule.timer ?? "？"}分</td>
     <td class="t">${minutes(x.time)}</td></tr>`).join("");
   $("grand").innerHTML = `大会全体の回答時間 <b>${minutes(total)}</b><br><span class="desc">試合の入れ替えや集計の時間は含みません。</span>`;
-  $("sumWarn").textContent = warnCount ? `⚠ 確認が必要な項目が${warnCount}件あります。前のステップで赤字の内容を確認してください（このままでも完了はできます）。` : "";
+  const miss = missingItems();
+  $("sumWarn").innerHTML = (miss.length ? `<b>まだ入力されていない項目があります（完了するには、すべて入力してください）</b><ul style="margin:6px 0 10px">${miss.map(m => `<li>${esc(m)}</li>`).join("")}</ul>` : "") +
+    (warnCount ? `⚠ 確認が必要な項目が${warnCount}件あります。前のステップで赤字の内容を確認してください（このままでも完了はできます）。` : "");
   $("finish").textContent = roomId ? "設定を保存する" : "設定を完了して部屋を作る";
 }
 
@@ -549,16 +610,18 @@ document.addEventListener("click", e => {
 });
 
 // ステップ1：数字や名前の入力
-$("expected").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 2) { S.expected = v; updateFlow(); } });
+// 数字の入力：空欄にしたら「未入力」に戻す
+const numOrNull = (t, min) => { const v = Math.round(+t.value); return t.value === "" || isNaN(v) || v < min ? null : v; };
+$("expected").addEventListener("input", e => { S.expected = numOrNull(e.target, 2); updateFlow(); });
 $("rounds").addEventListener("input", e => {
   const t = e.target, r = S.rounds[+t.dataset.i]; if (!r) return;
-  const v = Math.round(+t.value); if (v >= 1) r[t.dataset.f] = v;
+  r[t.dataset.f] = numOrNull(t, 1);
   updateFlow();
 });
 function renderRevOptions(){
-  const cur = S.revival.before;
-  $("revBefore").innerHTML = S.rounds.slice(1).map(r => `<option value="${r.id}">${esc(r.name)}の前</option>`).join("");
-  $("revBefore").value = cur;
+  if (!S.rounds.slice(1).some(r => r.id === S.revival.before)) S.revival.before = null;
+  $("revBefore").innerHTML = `<option value="">選んでください</option>` + S.rounds.slice(1).map(r => `<option value="${r.id}">${esc(r.name)}の前</option>`).join("");
+  $("revBefore").value = S.revival.before ?? "";
 }
 // ステップ1：ラウンドの追加・移動・削除
 // この大会で使う採点形式：オン／オフ（最低1つは残す）。使わなくなった形式のラウンドは、残っている形式に切り替える
@@ -583,23 +646,21 @@ $("nRounds").addEventListener("click", e => {
   const n = +b.dataset.n;
   while (S.rounds.length > n) S.rounds.shift(); // 減らすときは前から消す
   while (S.rounds.length < n) {
-    const first = S.rounds[0];
-    S.rounds.unshift({id: rid++, name: "", matches: first ? first.matches * 2 : 1, adv: 2,
-      rule: JSON.parse(JSON.stringify(first ? first.rule : newRule()))});
+    S.rounds.unshift({id: rid++, name: "", matches: null, adv: null, rule: blankRule()}); // 足したラウンドは空欄から
   }
   renderS1();
 });
 // ステップ1：敗者復活戦
 $("revOn").onchange = e => { S.revival.on = e.target.checked; $("revOpts").hidden = !S.revival.on; updateFlow(); };
-$("revBefore").onchange = e => { S.revival.before = +e.target.value; updateFlow(); };
-$("revCount").addEventListener("input", e => { const v = Math.round(+e.target.value); if (v >= 1) { S.revival.count = v; updateFlow(); } });
+$("revBefore").onchange = e => { S.revival.before = e.target.value ? +e.target.value : null; updateFlow(); };
+$("revCount").addEventListener("input", e => { S.revival.count = numOrNull(e.target, 1); updateFlow(); });
 
 // ステップ2：ルールの選択ボタン（押したら描き直す）
 $("ruleList").addEventListener("click", e => {
   const ta = e.target.closest("button[data-tadd],button[data-tdel]");
   if (ta) {
     const R = ruleOf(ta.dataset.r);
-    if (ta.dataset.tadd) { const mx = Math.max(...R.tiers.map(t => t.min)); R.tiers.push({min: mx + 1, pts: Math.max(...R.tiers.map(t => t.pts)) + 1}); }
+    if (ta.dataset.tadd) R.tiers.push({min: null, pts: null}); // 足した行は空欄から
     else R.tiers.splice(+ta.dataset.tdel, 1);
     renderS2(); return;
   }
@@ -611,11 +672,10 @@ $("ruleList").addEventListener("click", e => {
 // ステップ2：数字の入力（欄は作り直さず、時間だけ更新）
 $("ruleList").addEventListener("input", e => {
   const t = e.target; if (!t.dataset.k) return;
-  const R = ruleOf(t.dataset.r), v = Math.round(+t.value);
-  if (t.value === "" || v < 0) return;
-  if (t.dataset.k === "tiers") { R.tiers[+t.dataset.i][t.dataset.f] = v; return; } // 得点表（範囲の表示は、押し直したときに更新）
-  if (t.dataset.i !== undefined) R[t.dataset.k][+t.dataset.i] = v;
-  else if (v >= 1) R[t.dataset.k] = v;
+  const R = ruleOf(t.dataset.r);
+  if (t.dataset.k === "tiers") { R.tiers[+t.dataset.i][t.dataset.f] = numOrNull(t, t.dataset.f === "min" ? 1 : 0); updateFlow(); return; } // 得点表（範囲の表示は、押し直したときに更新）
+  if (t.dataset.i !== undefined) R[t.dataset.k][+t.dataset.i] = numOrNull(t, 0); // 配点は0点もあり
+  else R[t.dataset.k] = numOrNull(t, 1);
   updateFlow();
 });
 
@@ -676,6 +736,8 @@ async function createRoom(settings){
 
 /* ---------- 「設定を完了する」 ---------- */
 async function finishSetup(){
+  const miss = missingItems();
+  if (miss.length) { await ask("まだ入力されていない項目があります。\n\n・" + miss.join("\n・")); return; }
   const b = $("finish"); b.disabled = true;
   try {
     const settings = settingsOf();
