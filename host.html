@@ -99,7 +99,7 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
 #rev{border:2px dashed var(--gold);border-radius:14px;padding:12px 14px;margin-top:16px}
 </style>
 <section id="s1" class="band"><div class="wrap">
-  <h2>全体の構成</h2>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">全体の構成</h2><button id="clearSet" class="mv">設定を空にする</button></div>
   <p class="desc">参加人数とラウンドの数を決め、それぞれの試合数と、各試合から次へ進む人数を決めます。人数は自動で計算されます。</p>
   <div class="num" style="margin-top:14px"><label>参加予定人数 <input id="expected" type="number" min="2" max="99" inputmode="numeric"> 人</label></div>
   <p class="desc">当日の入室人数で変わってもかまいません。人数の目安を計算するために使います。</p>
@@ -210,8 +210,8 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
   <div id="setSum"></div>
   <div class="acts"><button id="editSet">大会設定を見直す</button></div>
 
-  <div class="acts" style="margin-top:36px"><button id="reset" class="danger" style="border-color:var(--red);color:var(--red2)">新しい部屋を作り直す</button></div>
-  <p class="desc">作り直すと、今の部屋とは別の新しい部屋になります（今の参加者は入り直しが必要です）。</p>
+  <div class="acts" style="margin-top:36px"><button id="reset" class="danger" style="border-color:var(--red);color:var(--red2)">新しい大会を作る</button></div>
+  <p class="desc">今の部屋とは別の、新しい部屋と空欄の大会設定から始めます（今の参加者は入り直しが必要です）。</p>
 </div></section>
 
 <!-- ===== 大会の進行 ===== -->
@@ -296,7 +296,7 @@ const blankRule = () => ({fmt: null, limit: null, ranked: null, vpts: [null, nul
   mark: null, tiers: [{min: 0, pts: null}], ippon: null, topN: null,
   nOdai: null, timer: null, target: null, type: null, pts: [null, null, null], tie: null});
 const sample = () => ({
-  step: 1, done: false, expected: null,
+  step: 1, done: false, expected: null, fmts: [...ALL_FMTS],
   rounds: [],
   revival: {on: false, before: null, count: null, rule: blankRule()}
 });
@@ -650,6 +650,14 @@ $("nRounds").addEventListener("click", e => {
   }
   renderS1();
 });
+// 設定を空にする（2回押しで確定）。保存済みの設定は「設定を保存する」を押すまで変わらない
+let armedC = false, tmC;
+$("clearSet").onclick = () => {
+  const b = $("clearSet");
+  if (!armedC) { armedC = true; b.textContent = "もう一度押すと空にします"; tmC = setTimeout(() => { armedC = false; b.textContent = "設定を空にする"; }, 3000); return; }
+  clearTimeout(tmC); armedC = false; b.textContent = "設定を空にする";
+  const fm = S.fmts; S = sample(); S.fmts = fm; S.step = 1; renderS1();
+};
 // ステップ1：敗者復活戦
 $("revOn").onchange = e => { S.revival.on = e.target.checked; $("revOpts").hidden = !S.revival.on; updateFlow(); };
 $("revBefore").onchange = e => { S.revival.before = e.target.value ? +e.target.value : null; updateFlow(); };
@@ -820,11 +828,15 @@ $("fitMembers").onclick = () => { S.expected = memberCount; renderS1(); };
 
 // 作り直しは「2回押し」で確定：今の設定のまま、新しい部屋を作る
 let armedR = false, tmR;
-$("reset").onclick = async () => {
+$("reset").onclick = async () => { // 新しい大会：部屋も設定も新しく
   const b = $("reset");
-  if (!armedR) { armedR = true; b.textContent = "もう一度押すと作り直します"; tmR = setTimeout(() => { armedR = false; b.textContent = "新しい部屋を作り直す"; }, 3000); return; }
-  clearTimeout(tmR); armedR = false; b.textContent = "新しい部屋を作り直す";
-  try { openRoom(await createRoom(saved || settingsOf())); } catch (e) { showErr("部屋づくり", e); }
+  if (!armedR) { armedR = true; b.textContent = "もう一度押すと新しい大会を作ります"; tmR = setTimeout(() => { armedR = false; b.textContent = "新しい大会を作る"; }, 3000); return; }
+  clearTimeout(tmR); armedR = false; b.textContent = "新しい大会を作る";
+  try {
+    S = sample(); save();      // 設定を空欄に戻す
+    game = null; live = null;  // 前の大会の進行は持ち込まない
+    openRoom(await createRoom(null)); // 設定のない部屋 → 開くと大会設定の画面になる
+  } catch (e) { showErr("部屋づくり", e); }
 };
 
 /* ---------- 起動：匿名ログイン → 前回の部屋があれば開く、なければ大会設定から ---------- */
