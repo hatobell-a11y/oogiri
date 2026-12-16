@@ -892,8 +892,9 @@ function stagesOf(st){
   if (!st || !st.rounds) return [];
   const out = [];
   st.rounds.forEach((r, i) => {
-    if (st.revival && st.revival.on && st.revival.before === r.id && i > 0) out.push({kind: "rev", name: "敗者復活戦", rule: st.revival.rule});
-    out.push({kind: "round", name: r.name, rule: r.rule, matches: r.matches, adv: r.adv, last: i === st.rounds.length - 1});
+    if (st.revival && st.revival.on && st.revival.before === r.id && i > 0) out.push({kind: "rev", name: "敗者復活戦", rule: st.revival.rule, adv: st.revival.count});
+    const last = i === st.rounds.length - 1;
+    out.push({kind: "round", name: r.name, rule: r.rule, matches: r.matches, adv: last ? 1 : r.adv, last});
   });
   return out;
 }
@@ -902,6 +903,9 @@ const nameOf = u => memberMap[u] || "（退出した人）";
 // 試合ごとの出場者。Firebase は空の一覧を保存しないので、試合の数だけ枠を作り、消えた枠は0人として扱う
 const groupsOf = () => { const raw = (game && game.groups) || {}; return Array.from({length: arr(game && game.st).length}, (_, i) => arr(raw[i])); };
 const matchKey = i => `${game.stage}-${i}`;
+// 投票を締め切って、結果の確定を待っている試合（なければ -1）
+const resultIdx = () => game ? arr(game.st).indexOf("result") : -1;
+const advLabel = st => st.last ? "優勝" : st.kind === "rev" ? "復活" : "勝ち上がり";
 
 // 確認の小窓（「本当に進めますか？」）
 function ask(text){
@@ -929,7 +933,8 @@ function watchGame(id){
 // いま進行中の試合の審査員を見張る（試合が変わったら見張り先も変える）
 let judgesKey = null;
 function watchJudges(){
-  const key = game && game.cur >= 0 ? matchKey(game.cur) : null;
+  const ri = resultIdx();
+  const key = game && game.cur >= 0 ? matchKey(game.cur) : ri >= 0 ? matchKey(ri) : null;
   if (key === judgesKey) return;
   if (offJudges) { offJudges(); offJudges = null; }
   judgesKey = key; judgesNow = {};
@@ -974,10 +979,11 @@ function renderGame(){
   const st = stageNow();
   if (game.phase === "assign") return renderAssign(st);
   if (game.cur >= 0) return renderLive(st);
+  if (resultIdx() >= 0) return renderResult(st, resultIdx());
   // 試合と試合のあいだ：次の試合を始めるボタン
   const stArr = arr(game.st), next = stArr.indexOf("wait"), groups = groupsOf();
   if (next < 0) {
-    $("gProg").innerHTML = `<p class="stageName">${esc(st.name)}</p><div class="box"><b>${esc(st.name)}の全試合が終わりました。</b><p class="desc">勝ち上がりの確定と次のラウンドへの進行は、このあとの段階（③-2・④）で作ります。</p></div>`;
+    $("gProg").innerHTML = `<p class="stageName">${esc(st.name)}</p><div class="box"><b>${esc(st.name)}の全試合が終わりました。</b>${resListHTML(st)}<p class="desc">次のラウンドへの進行は、このあとの段階（④）で作ります。</p></div>`;
     return;
   }
   if (!groups[next].length) { // 出場者がいない試合（古い振り分けなど）：飛ばせるようにする
@@ -991,6 +997,7 @@ function renderGame(){
     <div class="box"><h3>次は 第${next + 1}試合 <span class="tag">${esc(FMT[st.rule.fmt])}・${st.rule.nOdai}題×${st.rule.timer}分</span></h3>
     <div class="chips">${groups[next].map(u => `<span class="chip pl">${esc(nameOf(u))}</span>`).join("")}</div></div>
     <button id="goMatch" class="main bigBtn" style="margin-top:14px">第${next + 1}試合を始める</button>
+    ${Object.keys(game.res || {}).length ? `<div class="box" style="margin-top:18px"><h3>ここまでの結果</h3>${resListHTML(st)}</div>` : ""}
     <p class="desc">始めると、出場者の画面が「出場中」に、ほかの人の画面に「審査に参加」ボタンが出ます。</p>`;
   $("goMatch").onclick = async () => {
     if (!await ask(`第${next + 1}試合を始めます。`)) return;
@@ -1182,14 +1189,99 @@ async function autoClose(){
   if (R.fmt === "duel" && J.length >= (R.ippon || 1) && vals.every(v => v === 1)) {
     // 一本勝ち：その場で試合終了
     await db.ref(`rooms/${roomId}/ippon/${live.key}`).set(t.who);
-    await finishMatch(game.cur);
+    await finishMatch(game.cur, t.who);
     await ask(`試合終了！\n全員が○を押したので、${nameOf(t.who)}さんの勝ちです。`);
   }
 }
-async function finishMatch(i){
-  const stA = arr(game.st); stA[i] = "ended";
-  await db.ref(`rooms/${roomId}/game`).update({cur: -1, st: stA});
+async function finishMatch(i, ippon){
+  const stA = arr(game.st); stA[i] = "result"; // 投票は締め切り。主催者が結果を確定すると "ended"
+  const up = {cur: -1, st: stA}; if (ippon) up[`ip/m${i}`] = ippon;
+  await db.ref(`rooms/${roomId}/game`).update(up);
   await db.ref(`rooms/${roomId}/live`).remove();
+}
+
+/* ---------- ③-2b 試合の結果：順位 → 境目の同点は主催者が選ぶ → 確定 ---------- */
+const resOf = i => game && game.res && game.res["m" + i] ? arr(game.res["m" + i]) : null;
+function resListHTML(st){
+  const rows = groupsOf().map((g, i) => resOf(i) ? `<div>第${i + 1}試合：<b>${resOf(i).map(u => esc(nameOf(u))).join("、") || "なし"}</b></div>` : "").join("");
+  return rows ? `<div class="desc" style="color:var(--ink);margin-top:6px">${esc(advLabel(st))}<br>${rows}</div>` : "";
+}
+// お題ごとの順位配点：同点の扱い（skip 1,1,3位 / dense 1,1,2位 / split 点を分け合う）
+function rankPts(pairs, pts, tie){
+  const P = i => +(pts || [])[i] || 0, out = {};
+  const s = [...pairs].sort((a, b) => b[1] - a[1]);
+  let p = 0, d = 0;
+  while (p < s.length) {
+    let k = 1; while (p + k < s.length && Math.abs(s[p + k][1] - s[p][1]) < 1e-9) k++;
+    let v = tie === "dense" ? P(d) : tie === "split" ? Array.from({length: k}, (_, j) => P(p + j)).reduce((a, b) => a + b, 0) / k : P(p);
+    for (let j = 0; j < k; j++) out[s[p + j][0]] = v;
+    p += k; d++;
+  }
+  return out;
+}
+// 試合の順位。決闘審査は「○が多い → ×が少ない」、一本勝ちはいつも1位
+function matchRanking(st, players, ip){
+  const R = st.rule, P = perOdai(R, players, R.nOdai);
+  const total = Object.fromEntries(players.map(u => [u, P[u].reduce((a, b) => a + b, 0)]));
+  const byRank = R.fmt !== "duel" && R.type === "rank" && R.target === "each";
+  const score = byRank ? Object.fromEntries(players.map(u => [u, 0])) : {...total};
+  if (byRank) for (let i = 0; i < R.nOdai; i++) {
+    const g = rankPts(players.map(u => [u, P[u][i]]), R.pts, R.tie);
+    for (const u of players) score[u] += g[u];
+  }
+  const xs = {};
+  if (R.fmt === "duel") for (const [seq, t] of turnList()) xs[t.who] = (xs[t.who] || 0) + turnVals(seq).filter(v => v === 0).length;
+  const key = u => [u === ip ? 1 : 0, Math.round(score[u] * 1000), -(xs[u] || 0)];
+  const cmp = (a, b) => { const A = key(a), B = key(b); for (let j = 0; j < 3; j++) if (A[j] !== B[j]) return B[j] - A[j]; return 0; };
+  const order = [...players].sort(cmp);
+  const rank = {}; order.forEach((u, j) => rank[u] = j && !cmp(order[j - 1], u) ? rank[order[j - 1]] : j + 1);
+  // 勝ち上がり：境目（adv人目と adv+1人目）が同点なら、その同点の人たちから主催者が選ぶ
+  const adv = Math.min(st.adv || 1, order.length);
+  let fixed = order.slice(0, adv), tied = [];
+  if (adv < order.length && !cmp(order[adv - 1], order[adv])) {
+    tied = order.filter(u => !cmp(u, order[adv - 1]));
+    fixed = order.filter(u => cmp(u, order[adv - 1]) < 0);
+  }
+  return {order, rank, score, total, xs, byRank, adv, fixed, tied, need: adv - fixed.length};
+}
+const resPick = {}; // 試合ごとの「同点から選んだ人」（主催者の画面だけ）
+function renderResult(st, i){
+  const players = groupsOf()[i] || [], R = st.rule, mk = matchKey(i);
+  const ip = game.ip && game.ip["m" + i];
+  const M = matchRanking(st, players, ip), u = unitOf(R), lab = advLabel(st);
+  const sel = resPick[mk] = (resPick[mk] || []).filter(x => M.tied.includes(x)).slice(0, M.need);
+  const ok = !M.tied.length || sel.length === M.need;
+  const sc = p => M.byRank ? `${fmtNum(M.score[p])}pt<br><small>${fmtNum(M.total[p])}${u}</small>` : R.fmt === "duel" ? `○${M.score[p]}<br><small>×${M.xs[p] || 0}</small>` : `${fmtNum(M.score[p])}${u}`;
+  const mark = p => M.fixed.includes(p) || sel.includes(p) ? `<b style="color:var(--gold)">✓ ${lab}</b>` : M.tied.includes(p) ? `<span class="tag">同点</span>` : "";
+  let h = `<p class="stageName">${esc(st.name)} 第${i + 1}試合 結果</p>
+    ${ip ? `<div class="info">一本勝ち：<b>${esc(nameOf(ip))}</b></div>` : ""}
+    <div class="box"><table class="tally"><thead><tr><th>順位</th><th>出場者</th><th>${M.byRank ? "順位点" : "合計"}</th><th></th></tr></thead><tbody>` +
+    M.order.map(p => `<tr><td style="text-align:start">${M.rank[p]}位</td><td>${esc(nameOf(p))}</td><td>${sc(p)}</td><td>${mark(p)}</td></tr>`).join("") + `</tbody></table>
+    ${M.byRank ? `<p class="desc">順位点：お題ごとの順位の配点（${(R.pts || []).map(x => +x || 0).join("/")}）の合計。小さい数字は${{add: "押された回数", imp: R.ranked ? "ポイント" : "票", time: "秒数"}[R.fmt] || "点"}の合計です。</p>` : ""}
+    ${R.fmt === "duel" ? `<p class="desc">○の数が同じときは、×の少ない方が上です。</p>` : ""}</div>`;
+  if (M.tied.length) h += `<div class="box" style="border-color:var(--gold)"><h3>同点の人から${esc(lab)}を選んでください</h3>
+    <p class="desc">${M.tied.length}人が同点です。${M.need}人を選んでください（あと${M.need - sel.length}人）。</p>
+    <div class="chips">${M.tied.map(p => `<button class="chip ${sel.includes(p) ? "sel" : ""}" data-tp="${esc(p)}">${esc(nameOf(p))}</button>`).join("")}</div></div>`;
+  h += `<button id="confirmRes" class="main bigBtn" style="margin-top:14px" ${ok ? "" : "disabled"}>結果を確定する</button>
+    <p class="desc">確定すると、参加者の画面に${st.last ? "優勝した人" : st.kind === "rev" ? "復活した人" : "勝ち上がった人"}が表示されます（点数や順位は出ません）。確定した結果は変えられません。</p>
+    <div class="box"><h3>くわしい集計</h3>${tallyHTML(st, players)}</div>`;
+  $("gProg").innerHTML = h;
+  $("gProg").querySelectorAll("[data-tp]").forEach(b => b.onclick = () => {
+    const p = b.dataset.tp, a = resPick[mk];
+    if (a.includes(p)) a.splice(a.indexOf(p), 1);
+    else { if (a.length >= M.need) a.shift(); a.push(p); } // 選びすぎたら、先に選んだ人を外す
+    renderResult(st, i);
+  });
+  $("confirmRes").onclick = async () => {
+    const advs = M.order.filter(p => M.fixed.includes(p) || sel.includes(p));
+    if (!await ask(`第${i + 1}試合の結果を確定します。\n${lab}：${advs.map(nameOf).join("、")}`)) return;
+    try {
+      await db.ref(`rooms/${roomId}/results/${mk}`).set({order: M.order, score: M.score, adv: advs});
+      const stA = arr(game.st); stA[i] = "ended";
+      await db.ref(`rooms/${roomId}/game`).update({st: stA, [`res/m${i}`]: advs});
+      delete resPick[mk];
+    } catch (e) { showErr("結果の確定", e); }
+  };
 }
 
 let liveSig = "", showTally = false;
@@ -1310,15 +1402,15 @@ function beep(times){
 function renderList(){
   if (!game) return;
   const st = stageNow(), groups = groupsOf(), stA = arr(game.st);
-  const label = {wait: "これから", live: "試合中", ended: "終了"};
+  const label = {wait: "これから", live: "試合中", result: "集計中", ended: "終了"};
   $("gList").innerHTML = `<p class="stageName">${esc(st.name)}</p><p class="desc">${game.phase === "assign" ? "振り分け中" : "振り分け確定済み"}・${esc(FMT[st.rule.fmt])}・${st.rule.nOdai}題×${st.rule.timer}分</p>
     <div class="mlist">${groups.map((g, i) => `<div class="mitem ${stA[i] || ""}"><b>第${i + 1}試合</b> <span class="tag ${stA[i] === "live" ? "live" : ""}">${label[stA[i]] || ""}</span>
-      <div class="desc" style="color:var(--ink)">${g.map(u => esc(nameOf(u))).join("、")}</div></div>`).join("")}</div>
+      <div class="desc" style="color:var(--ink)">${g.map(u => esc(nameOf(u))).join("、")}</div>${resOf(i) ? `<div class="desc">${advLabel(st)}：<b style="color:var(--ink)">${resOf(i).map(u => esc(nameOf(u))).join("、") || "なし"}</b></div>` : ""}</div>`).join("")}</div>
     <div class="box" style="margin-top:24px"><b>テスト用</b><p class="desc">大会の進行をすべて消して、部屋の画面（振り分け前）に戻ります。参加者と大会設定は残ります。</p>
     <button id="resetGame" class="danger" style="margin-top:8px">大会をはじめからやり直す</button></div>`;
   $("resetGame").onclick = async () => {
     if (!await ask("大会の進行をすべて消して、振り分け前に戻します。")) return;
-    await db.ref(`rooms/${roomId}`).update({game: null, live: null, judges: null, votes: null, turns: null, ippon: null});
+    await db.ref(`rooms/${roomId}`).update({game: null, live: null, judges: null, votes: null, turns: null, ippon: null, results: null});
     gTab = "prog";
   };
 }

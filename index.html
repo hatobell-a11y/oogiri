@@ -189,8 +189,8 @@ function stagesOf(st){
   if (!st || !st.rounds) return [];
   const out = [];
   st.rounds.forEach((r, i) => {
-    if (st.revival && st.revival.on && st.revival.before === r.id && i > 0) out.push({name: "敗者復活戦", rule: st.revival.rule});
-    out.push({name: r.name, rule: r.rule});
+    if (st.revival && st.revival.on && st.revival.before === r.id && i > 0) out.push({name: "敗者復活戦", rule: st.revival.rule, rev: true});
+    out.push({name: r.name, rule: r.rule, last: i === st.rounds.length - 1});
   });
   return out;
 }
@@ -423,13 +423,20 @@ function draw(){
     return;
   }
   // 試合と試合のあいだ（待機中）
-  const stA = arr(game.st), next = stA.indexOf("wait");
+  const stA = arr(game.st), next = stA.indexOf("wait"), counting = stA.indexOf("result");
+  const lab = stage.last ? "優勝" : stage.rev ? "復活" : "勝ち上がり";
+  const res = i => game.res && game.res["m" + i] ? arr(game.res["m" + i]) : null; // 確定した勝ち上がり（点数や順位は出さない）
+  const won = myMatch >= 0 && res(myMatch) && res(myMatch).includes(uid);
   const mine = myMatch < 0 ? "このラウンドには振り分けられていません。"
+    : won ? `<b style="font-size:20px">🎉 ${stage.last ? "優勝です！" : stage.rev ? "復活しました！" : "勝ち上がりました！"}</b>`
+    : stA[myMatch] === "result" ? `あなたの第${myMatch + 1}試合の結果を集計しています…`
     : stA[myMatch] === "ended" ? `あなたの第${myMatch + 1}試合は終わりました。`
     : `あなたの出番：<b>第${myMatch + 1}試合</b>` + (next === myMatch ? "（次の試合です！）" : "");
+  const list = groups.map((g, i) => res(i) ? `<div>第${i + 1}試合：<b>${res(i).map(u => esc(nameOf(u))).join("、") || "なし"}</b></div>` : "").join("");
   box.innerHTML = `<span class="stateTag">待機中</span><h2 style="margin-top:10px">${esc(stage.name)}</h2>
-    <div class="info">${next >= 0 ? `次の試合：<b>第${next + 1}試合</b>` : `${esc(stage.name)}の試合はすべて終わりました。`}</div>
-    <div class="info">${mine}</div>`;
+    <div class="info">${counting >= 0 ? `第${counting + 1}試合の結果を集計しています…` : next >= 0 ? `次の試合：<b>第${next + 1}試合</b>` : `${esc(stage.name)}の試合はすべて終わりました。`}</div>
+    <div class="info">${mine}</div>
+    ${list ? `<div class="info"><b>${lab}</b>${list}</div>` : ""}`;
 }
 
 /* ------------------------------------------------------------
