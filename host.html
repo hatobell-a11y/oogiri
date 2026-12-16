@@ -106,6 +106,8 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
   <div class="acts" id="fitBox" hidden><button id="fitMembers">いまの入室者数（<span id="fitN"></span>人）に合わせる</button></div>
   <h3 style="font-size:16px">ラウンドの数</h3>
   <div class="seg" id="nRounds"></div>
+  <h3 style="font-size:18px;margin-top:22px">各ラウンドの試合数と勝ち上がり</h3>
+  <div id="rounds"></div>
   <div id="rev">
     <div class="num"><label><input id="revOn" type="checkbox" style="width:22px;height:22px"> 敗者復活戦をおこなう（大会で1回）</label></div>
     <div id="revOpts">
@@ -120,8 +122,6 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
     </div>
   </div>
   <div class="bracketBox"><h3 style="margin-top:20px">トーナメント表</h3><p class="desc">今の設定から自動で作ります。各ラウンドの出場者は、当日ランダムで振り分けたあと入れ替えられます。横にスクロールできます。</p><div id="br1"></div></div>
-  <h3 style="font-size:18px;margin-top:22px">各ラウンドの試合数と勝ち上がり</h3>
-  <div id="rounds"></div>
   <div class="acts"><button class="main" data-go="2">次へ：ラウンドのルール →</button></div>
 </div></section>
 
@@ -569,8 +569,8 @@ function renderS2(){
   const open = new Set([...document.querySelectorAll(".rc[open]")].map(d => d.id));
   const cards = S.rounds.map((r, i) => ({id: "c" + r.id, key: i, name: r.name, rule: r.rule, tm: "tm" + r.id, hd: "hd" + r.id, inf: "in" + r.id}));
   const pos = S.rounds.findIndex(r => r.id === S.revival.before);
-  if (S.revival.on && pos > 0) { // 敗者復活戦は2つ目以降のラウンドの前にだけ入る
-    cards.splice(pos, 0, {id: "c-rev", key: "rev", name: "敗者復活戦", rule: S.revival.rule, tm: "tm-rev", hd: "hd-rev", inf: "in-rev"});
+  if (S.revival.on && pos > 0) { // 敗者復活戦のカードは、決勝のあとに並べる（試合の順番は「入れる位置」のとおり）
+    cards.push({id: "c-rev", key: "rev", name: "敗者復活戦", rule: S.revival.rule, tm: "tm-rev", hd: "hd-rev", inf: "in-rev"});
   }
   if (!open.size && cards[0]) open.add(cards[0].id);
   $("ruleList").innerHTML = cards.map(c => `<details class="rc" id="${c.id}" ${open.has(c.id) ? "open" : ""}>
