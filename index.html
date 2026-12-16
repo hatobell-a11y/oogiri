@@ -99,13 +99,13 @@ h2{font:400 24px/1.25 "Dela Gothic One",sans-serif;margin:0 0 10px}
 
 <script>
 // 調べる用：どこかでエラーが起きたら画面に出す
-window.addEventListener("error", e => { const el = document.getElementById("err"); if (el) el.textContent += "エラー：" + (e.message || e) + "\n"; });
+window.addEventListener("error", e => { const el = document.getElementById("err"); if (el) el.textContent += "エラー：" + (e.message || e) + (e.filename ? `（${e.filename.split("/").pop()} ${e.lineno}行）` : "") + "\n"; });
 window.addEventListener("unhandledrejection", e => { const el = document.getElementById("err"); if (el) el.textContent += "エラー：" + (e.reason && (e.reason.code || e.reason.message) || e.reason) + "\n"; });
 </script>
 <!-- Firebase の部品 -->
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" crossorigin="anonymous"></script>
 <script>
 {
 /* ------------------------------------------------------------
@@ -122,6 +122,20 @@ firebase.initializeApp({
   appId: "1:130234592701:web:ca28fa872e3ffff1bc76d4"
 });
 const db = firebase.database();
+// 調べる用：データが届いたときの処理でエラーが起きたら、内容と場所を画面に出す
+(function(){
+  const Q = firebase.database.Query && firebase.database.Query.prototype;
+  if (!Q || Q.__wrapped) return;
+  const orig = Q.on; Q.__wrapped = true;
+  Q.on = function(ev, cb, cancel, ctx){
+    const w = function(){ try { return cb.apply(this, arguments); } catch (e) {
+      const el = document.getElementById("err");
+      const where = ((e.stack || "").split("\n").find(l => /\.html/.test(l)) || "").trim();
+      if (el) el.textContent += `エラー（${this && this.ref ? "" : ""}データ受信）：${e.message}${where ? "／" + where.replace(/^.*\//, "") : ""}\n`;
+    } };
+    return orig.call(this, ev, w, cancel, ctx);
+  };
+})();
 const $ = id => document.getElementById(id);
 const showErr = (where, e) => { $("err").textContent += `${where}：${e.code || ""} ${e.message || e}\n`; };
 const show = v => ["vNoRoom", "vJoin", "vLobby"].forEach(id => $(id).hidden = id !== v);
