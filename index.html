@@ -58,14 +58,42 @@ h2{font:400 24px/1.25 "Dela Gothic One",sans-serif;margin:0 0 10px}
     <p class="desc">名前はこの端末が覚えておくので、次からは入力しなくて大丈夫です。</p>
   </section>
 
-  <!-- 待機中 -->
+  <!-- 入室後：待機中・審査に参加・審査中・出場中を、大会の進行に合わせて切り替える -->
+  <style>
+  .odaiCard{background:#fff8e6;color:#1d1a16;border-radius:8px;padding:14px 16px;box-shadow:0 5px 0 #8f2617;margin:14px 0}
+  .odaiCard small{display:block;color:var(--red);font-weight:700}
+  .odaiCard b{display:block;font:400 22px/1.35 "Dela Gothic One",sans-serif;overflow-wrap:anywhere}
+  .stateTag{display:inline-block;border-radius:99px;padding:2px 14px;font-weight:700;background:var(--line)}
+  .stateTag.play{background:var(--red);color:#fff}
+  .stateTag.judge{background:var(--gold);color:#1d1a16}
+  .info{background:var(--card);border-radius:12px;padding:12px 14px;margin-top:12px}
+  .info b{color:var(--red2)}
+  #joinJudge{min-height:84px;font-size:22px}
+  .jguide{font-weight:700;margin:4px 0 12px}
+  .jguide.warn{color:var(--red2)}
+  .jgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .jbtn{min-height:clamp(88px,14vh,130px);border-radius:18px;border:3px solid var(--red);background:var(--card);position:relative;font-size:21px;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .jbtn.hit{animation:hit .45s ease-out}
+  @keyframes hit{0%{background:var(--gold);border-color:var(--gold);color:#1d1a16}100%{background:var(--card)}}
+  .jbtn.on{background:var(--red);color:#fff}
+  .jbtn .badge{position:absolute;top:8px;left:10px;background:var(--gold);color:#1d1a16;border-radius:99px;padding:0 10px;font-size:14px}
+  .jgrid.tm .jbtn{min-height:clamp(140px,26vh,220px);overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  .jbtn .hint{font-size:13px;opacity:.85}
+  .jbtn .bar{position:absolute;left:0;bottom:0;height:10px;width:0;background:var(--gold)}
+  .jbtn.held{background:var(--red);color:#fff;transform:scale(.97)}
+  .jbtn.capped{background:var(--sub);border-color:var(--sub);color:#fff}
+  .jrow{display:flex;gap:10px;align-items:center;margin-top:12px}
+  .turnWho{text-align:center;font:400 34px/1.2 "Dela Gothic One",sans-serif;margin:6px 0 14px;overflow-wrap:anywhere}
+  .turnWho small{display:block;font:700 14px "Zen Kaku Gothic New",sans-serif;color:var(--sub)}
+  .marks .mk{font-size:34px;min-height:110px}
+  .marks .mk.x{border-color:var(--sub)}
+  .marks.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .marks.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .marks.c4 .mk,.marks.c3 .mk{font-size:24px}
+  </style>
   <section id="vLobby" hidden>
-    <div class="big">
-      <span>入室しました</span>
-      <b id="lobbyName"></b>
-      <span>大会が始まるまでお待ちください</span>
-    </div>
-    <p class="desc" style="text-align:center">このページは閉じても大丈夫です。同じリンクを開けば戻ってこられます。</p>
+    <div id="lobbyBody"></div>
+    <p class="desc" style="text-align:center;margin-top:18px">このページは閉じても大丈夫です。同じリンクを開けば戻ってこられます。</p>
   </section>
 </main>
 
@@ -126,11 +154,265 @@ $("joinForm").addEventListener("submit", async e => {
   $("join").disabled = false;
 });
 
+let myName = "";
 function enterLobby(name){
+  myName = name;
   $("me").textContent = name; $("me").hidden = false;
-  $("lobbyName").textContent = name;
   $("status").textContent = "";
   show("vLobby");
+  watchRoom();
+}
+
+/* ------------------------------------------------------------
+   入室後：大会の進行を見張って、画面を切り替える
+------------------------------------------------------------ */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const FMT = {one: "④ 通常加点", imp: "② 印象審査", add: "① 無限加点", time: "③ 時間審査", duel: "⑤ 決闘審査", tour: "⑥ 大喜る26"}; // 採点形式の名前（並び順もこの順で表示）
+const PER_ANSWER = ["one", "duel", "tour"];
+const arr = x => Array.isArray(x) ? x : x ? Object.values(x) : [];
+let settings = null, game = null, live = null, members = {}, amJudge = false;
+function stagesOf(st){
+  if (!st || !st.rounds) return [];
+  const out = [];
+  st.rounds.forEach((r, i) => {
+    if (st.revival && st.revival.on && st.revival.before === r.id && i > 0) out.push({name: "敗者復活戦", rule: st.revival.rule});
+    out.push({name: r.name, rule: r.rule});
+  });
+  return out;
+}
+const nameOf = u => (members[u] && members[u].name) || "（退出した人）";
+
+
+/* ============================================================
+   審査画面（形式ごと）
+   票の置き場所：rooms/{部屋}/votes/{試合の番号}/{自分のuid}/
+     o0, o1 …（お題ごと）… ①②③
+     t1, t2 …（回答ごと）… ④⑤⑥
+============================================================ */
+let J = null; // いま表示している審査画面の情報
+const vRef = p => db.ref(`rooms/${roomId}/votes/${J.key}/${uid}/${p}`);
+function unmountJudge(){ if (J && J.cleanup) J.cleanup(); J = null; }
+
+function mountJudge(el, ctx){
+  unmountJudge();
+  J = Object.assign({el}, ctx);
+  const R = ctx.rule;
+  if (!ctx.shown) { el.innerHTML = `<div class="info">お題が出るまでお待ちください。</div>`; return; }
+  if (PER_ANSWER.includes(R.fmt)) return mountTurn();
+  // お題ごとの形式は、まず自分のこれまでの票を読み込んでから画面を作る（開き直しても続きから）
+  el.innerHTML = `<div class="info">読み込み中…</div>`;
+  const myJ = J;
+  vRef("o" + ctx.oi).get().then(s => {
+    if (J !== myJ) return;
+    const v = s.val() || {};
+    if (R.fmt === "add") mountAdd(v); else if (R.fmt === "imp") mountImp(v); else mountTime(v);
+  }).catch(e => showErr("票の読み込み", e));
+}
+function updateJudge(){ if (J && J.update) J.update(); }
+
+/* ---------- ① 加点：押すたびに+1（数字は出さない）。0.5秒ごとにまとめて送る ---------- */
+function mountAdd(saved){
+  const P = J.players, cnt = Object.assign({}, saved), log = [];
+  J.el.innerHTML = `<p class="jguide">面白いと思ったら、何回でも押してください。</p>
+    <div class="jgrid">${P.map((u, i) => `<button class="jbtn" data-i="${i}">${esc(nameOf(u))}</button>`).join("")}</div>
+    <div class="jrow"><button id="jUndo">↶ 1回取り消す</button><span id="jLast" class="desc"></span></div>`;
+  let timer = null;
+  const flush = () => { timer = null; vRef("o" + J.oi).set(cnt).catch(e => showErr("票の送信", e)); };
+  const queue = () => { if (!timer) timer = setTimeout(flush, 500); };
+  J.el.querySelector(".jgrid").onclick = e => {
+    const b = e.target.closest(".jbtn"); if (!b) return;
+    const u = P[+b.dataset.i];
+    cnt[u] = (cnt[u] || 0) + 1; log.push(u); queue();
+    b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit");
+    $("jLast").textContent = `最後：${nameOf(u)}`;
+  };
+  $("jUndo").onclick = () => { const u = log.pop(); if (!u) return; cnt[u] = Math.max(0, (cnt[u] || 0) - 1); queue(); $("jLast").textContent = log.length ? `最後：${nameOf(log[log.length - 1])}` : ""; };
+  J.cleanup = () => { if (timer) { clearTimeout(timer); flush(); } }; // 画面が変わる前に、残りを送る
+}
+
+/* ---------- ② 印象：押した順に1位・2位…（もう一度押すと外す） ---------- */
+function mountImp(saved){
+  const P = J.players, R = J.rule, limit = R.limit || 3;
+  let picks = Object.entries(saved).sort((a, b) => a[1] - b[1]).map(x => x[0]).filter(u => P.includes(u));
+  const draw = (warn) => {
+    J.el.innerHTML = `<p class="jguide ${warn ? "warn" : ""}">${picks.length >= limit ? `${limit}人選びました。変えるときは、選んだ人をもう一度押して外してください。` : `面白かった人を最大${limit}人選んでください${R.ranked ? "（押した順に1位・2位・3位）" : ""}。あと${limit - picks.length}人`}</p>
+      <div class="jgrid">${P.map((u, i) => { const k = picks.indexOf(u); return `<button class="jbtn ${k >= 0 ? "on" : ""}" data-i="${i}">${k >= 0 ? `<span class="badge">${R.ranked ? (k + 1) + "位" : "投票"}</span>` : ""}${esc(nameOf(u))}</button>`; }).join("")}</div>
+      <p class="desc">選ぶと自動で送られます。お題が次へ進むと締め切られます。</p>`;
+  };
+  draw();
+  J.el.onclick = e => {
+    const b = e.target.closest(".jbtn"); if (!b) return;
+    const u = P[+b.dataset.i], k = picks.indexOf(u);
+    if (k >= 0) picks.splice(k, 1);
+    else if (picks.length < limit) picks.push(u);
+    else { draw(true); return; }
+    draw();
+    vRef("o" + J.oi).set(Object.fromEntries(picks.map((x, i) => [x, i + 1]))).catch(e => showErr("票の送信", e));
+  };
+}
+
+/* ---------- ③ 時間：押している間だけ秒数を数える（同時押しOK、1回の長押しに上限） ---------- */
+function mountTime(saved){
+  const P = J.players, hold = J.rule.hold || 5, secs = Object.assign({}, saved), holds = new Map();
+  J.el.innerHTML = `<p class="jguide">笑っている間、その人のボタンを押し続けてください。何人同時でもOK（1回の長押しは${hold}秒まで）。</p>
+    <div class="jgrid tm">${P.map((u, i) => `<button class="jbtn hold" data-i="${i}"><span>${esc(nameOf(u))}</span><span class="hint"></span><span class="bar"></span></button>`).join("")}</div>`;
+  const g = J.el.querySelector(".jgrid");
+  const el = h => Math.min((performance.now() - h.t0) / 1000, hold);
+  const paint = i => {
+    const b = g.children[i]; if (!b) return;
+    const mine = [...holds.values()].filter(h => h.i === i), held = mine.length > 0;
+    const capped = held && mine.every(h => el(h) >= hold);
+    b.classList.toggle("held", held && !capped); b.classList.toggle("capped", capped);
+    b.querySelector(".bar").style.width = (held ? Math.max(...mine.map(el)) / hold * 100 : 0) + "%";
+    b.querySelector(".hint").textContent = capped ? "いったん離してください" : held ? "カウント中" : "";
+  };
+  let raf = 0;
+  const tick = () => { P.forEach((_, i) => paint(i)); raf = holds.size ? requestAnimationFrame(tick) : 0; };
+  const start = e => {
+    const b = e.target.closest(".jbtn"); if (!b) return;
+    e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch(x) {}
+    holds.set(e.pointerId, {i: +b.dataset.i, t0: performance.now(), b});
+    if (!raf) raf = requestAnimationFrame(tick);
+  };
+  const stop = e => {
+    const h = holds.get(e.pointerId); if (!h) return;
+    holds.delete(e.pointerId);
+    const u = P[h.i];
+    secs[u] = Math.round(((secs[u] || 0) + el(h)) * 10) / 10; // 小数第一位まで足す
+    paint(h.i);
+    vRef(`o${J.oi}/${u}`).set(secs[u]).catch(x => showErr("票の送信", x));
+  };
+  g.addEventListener("pointerdown", start);
+  ["pointerup", "pointercancel"].forEach(t => g.addEventListener(t, stop));
+  g.addEventListener("pointerout", e => { const h = holds.get(e.pointerId); if (h && !h.b.contains(e.relatedTarget)) stop(e); });
+  g.addEventListener("contextmenu", e => e.preventDefault());
+  const vis = () => { if (document.hidden) for (const id of [...holds.keys()]) stop({pointerId: id}); };
+  document.addEventListener("visibilitychange", vis);
+  J.cleanup = () => { for (const id of [...holds.keys()]) stop({pointerId: id}); document.removeEventListener("visibilitychange", vis); cancelAnimationFrame(raf); };
+}
+
+/* ---------- ④⑤⑥ 回答ごと：主催者が選んだ回答者を採点（押したら確定） ---------- */
+function mountTurn(){
+  const R = J.rule;
+  const opts = R.fmt === "tour" ? [[1, "1点"], [2, "2点"], [3, "3点"]]
+    : R.fmt === "one" && R.mark === "score" ? [[0, "0点"], [1, "1点"], [2, "2点"], [3, "3点"]]
+    : [[1, "○"], [0, "×"]];
+  let myRef = null, mySeq = null, myVal = null;
+  J.update = () => {
+    const t = live && live.turn;
+    if (!t || !t.open) {
+      if (myRef) { myRef.off(); myRef = null; mySeq = null; }
+      J.el.innerHTML = `<div class="info" style="text-align:center;padding:24px 14px"><b style="color:inherit">回答者を選んでいます…</b><br><span class="desc">主催者が回答者を選ぶと、採点ボタンが出ます。</span></div>`;
+      return;
+    }
+    if (t.seq !== mySeq) { // 新しい回答：自分がもう押したかを見張る
+      if (myRef) myRef.off();
+      mySeq = t.seq; myVal = null;
+      myRef = vRef("t" + t.seq);
+      myRef.on("value", s => { myVal = s.val(); paintTurn(t); });
+    }
+    paintTurn(t);
+  };
+  const paintTurn = t => {
+    const who = esc(nameOf(t.who));
+    if (myVal !== null && myVal !== undefined) {
+      const label = (opts.find(o => o[0] === myVal) || [0, myVal])[1];
+      J.el.innerHTML = `<div class="turnWho"><small>いまの回答</small>${who}</div><div class="info" style="text-align:center"><b style="font-size:22px">「${esc(label)}」で採点しました</b><br><span class="desc">ほかの審査員の採点を待っています。</span></div>`;
+      return;
+    }
+    J.el.innerHTML = `<div class="turnWho"><small>いまの回答</small>${who}</div>
+      <div class="jgrid marks c${opts.length}">${opts.map(([v, l]) => `<button class="jbtn mk ${v === 0 && opts.length === 2 ? "x" : ""}" data-v="${v}">${l}</button>`).join("")}</div>
+      <p class="desc">押したら確定です（あとから変えられません）。</p>`;
+    J.el.querySelector(".marks").onclick = async e => {
+      const b = e.target.closest(".mk"); if (!b) return;
+      J.el.querySelectorAll(".mk").forEach(x => x.disabled = true);
+      try { await vRef("t" + t.seq).transaction(cur => cur === null ? +b.dataset.v : undefined); } // まだ押していなければ記録
+      catch (x) { showErr("採点の送信", x); }
+    };
+  };
+  J.cleanup = () => { if (myRef) myRef.off(); };
+  J.update();
+}
+
+function watchRoom(){
+  const R = p => db.ref(`rooms/${roomId}/${p}`);
+  R("settings").on("value", s => { settings = s.val(); draw(); });
+  R("members").on("value", s => { members = s.val() || {}; draw(); });
+  R("game").on("value", s => { game = s.val(); watchMyJudge(); draw(); });
+  R("live").on("value", s => { live = s.val(); watchMyJudge(); draw(); });
+}
+// 自分がいまの試合の審査員かどうか（試合が変わったら見張り先も変える）
+let jKey = null, jRef = null;
+function watchMyJudge(){
+  const key = live && live.key ? live.key : null;
+  if (key === jKey) return;
+  if (jRef) jRef.off();
+  jKey = key; amJudge = false; jRef = null;
+  if (!key) return;
+  jRef = db.ref(`rooms/${roomId}/judges/${key}/${uid}`);
+  jRef.on("value", s => { amJudge = s.exists(); draw(); });
+}
+
+function draw(){
+  const box = $("lobbyBody");
+  if (!(game && game.cur >= 0 && live && amJudge)) { box.dataset.sig = ""; unmountJudge(); }
+  const stage = game ? stagesOf(settings)[game.stage] : null;
+  const groups = game ? arr(game.groups).map(arr) : [];
+  const myMatch = groups.findIndex(g => g.includes(uid));
+  // 大会が始まる前、または振り分け中
+  if (!game || game.phase === "assign" || !stage) {
+    box.innerHTML = `<div class="big"><span>入室しました</span><b>${esc(myName)}</b><span>${game ? "いま試合の振り分けをしています。少しお待ちください。" : "大会が始まるまでお待ちください"}</span></div>`;
+    return;
+  }
+  const cur = game.cur;
+  const rule = stage.rule || {};
+  // 試合中
+  if (cur >= 0 && live) {
+    const title = `${esc(stage.name)} 第${cur + 1}試合`;
+    const oi = live.odai || 0, n = rule.nOdai || 1;
+    const odai = live.shown ? `<div class="odaiCard"><small>お題 ${oi + 1} / ${n}</small><b>${esc((live.texts || {})[oi] || "")}</b></div>`
+                            : `<div class="info">お題${oi + 1}を待っています…</div>`;
+    if (groups[cur] && groups[cur].includes(uid)) { // 出場中
+      box.innerHTML = `<span class="stateTag play">出場中</span><h2 style="margin-top:10px">${title}</h2>${odai}
+        <p class="desc">あなたはこの試合に出場しています。この試合では投票できません。</p>`;
+      return;
+    }
+    if (amJudge) { // 審査中：形式ごとの審査画面
+      const sig = [live.key, oi, live.shown, rule.fmt, groups[cur].join(",")].join("|");
+      if (box.dataset.sig !== sig) {
+        box.dataset.sig = sig;
+        box.innerHTML = `<span class="stateTag judge">審査中</span><h2 style="margin-top:10px">${title}</h2>${odai}<div id="jArea"></div>`;
+        mountJudge($("jArea"), {key: live.key, oi, shown: live.shown, rule, players: groups[cur]});
+      } else updateJudge();
+      return;
+    }
+    box.dataset.sig = "";
+    if (rule.fmt === "tour") { // ⑥は主催者が審査員を指名する
+      box.innerHTML = `<h2>${title}</h2>${odai}
+        <div class="info">出場者：${(groups[cur] || []).map(u => esc(nameOf(u))).join("、")}<br>採点形式：${esc(FMT[rule.fmt])}</div>
+        <div class="info">この形式では、主催者が審査員6人を指名します。指名されると、この画面が審査画面に切り替わります。</div>`;
+      return;
+    }
+    // まだ審査に参加していない
+    box.innerHTML = `<h2>${title}が始まっています</h2>
+      <div class="info">出場者：${(groups[cur] || []).map(u => esc(nameOf(u))).join("、")}<br>採点形式：${esc(FMT[rule.fmt] || "")}</div>
+      <button id="joinJudge" class="main" style="margin-top:16px">審査に参加する</button>
+      <p class="desc">押すと、この試合の審査員になります。途中からでも参加できます。</p>`;
+    $("joinJudge").onclick = async () => {
+      $("joinJudge").disabled = true;
+      try { await db.ref(`rooms/${roomId}/judges/${live.key}/${uid}`).set(myName); }
+      catch (e) { showErr("審査に参加", e); $("joinJudge").disabled = false; }
+    };
+    return;
+  }
+  // 試合と試合のあいだ（待機中）
+  const stA = arr(game.st), next = stA.indexOf("wait");
+  const mine = myMatch < 0 ? "このラウンドには振り分けられていません。"
+    : stA[myMatch] === "ended" ? `あなたの第${myMatch + 1}試合は終わりました。`
+    : `あなたの出番：<b>第${myMatch + 1}試合</b>` + (next === myMatch ? "（次の試合です！）" : "");
+  box.innerHTML = `<span class="stateTag">待機中</span><h2 style="margin-top:10px">${esc(stage.name)}</h2>
+    <div class="info">${next >= 0 ? `次の試合：<b>第${next + 1}試合</b>` : `${esc(stage.name)}の試合はすべて終わりました。`}</div>
+    <div class="info">${mine}</div>`;
 }
 
 /* ------------------------------------------------------------
