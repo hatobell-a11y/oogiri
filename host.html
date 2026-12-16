@@ -468,8 +468,9 @@ function renderS1(){
     <div class="rdHead"><b style="font-size:18px">${esc(r.name)}</b>
 </div>
     <div class="num" style="margin-top:10px">
-      <label>試合数 <input id="rm${r.id}" type="number" data-i="${i}" data-f="matches" min="1" max="20" value="${r.matches ?? ""}" inputmode="numeric"></label>
-      ${i === S.rounds.length - 1 ? `<span class="desc" style="margin:0">最終ラウンド（優勝が決まる）</span>`
+      ${i === S.rounds.length - 1 ? `<span><b>1試合</b>（決勝は1試合で固定。優勝が決まります）</span>`
+        : `<label>試合数 <input id="rm${r.id}" type="number" data-i="${i}" data-f="matches" min="1" max="20" value="${r.matches ?? ""}" inputmode="numeric"></label>`}
+      ${i === S.rounds.length - 1 ? ``
         : `<label>各試合の上位 <input id="ra${r.id}" type="number" data-i="${i}" data-f="adv" min="1" max="6" value="${r.adv ?? ""}" inputmode="numeric"> 人が勝ち上がり</label>`}
     </div>
     <p class="flow" id="fl${r.id}"></p></div>`).join("");
@@ -640,6 +641,7 @@ function fixNames(){
   const n = S.rounds.length, tail = ["準決勝", "決勝"].slice(-Math.min(n, 2));
   const names = Array.from({length: n - tail.length}, (_, i) => `${NUMS[i]}回戦`).concat(tail);
   S.rounds.forEach((r, i) => r.name = names[i]);
+  if (n) S.rounds[n - 1].matches = 1; // 決勝は1試合で固定
 }
 $("nRounds").addEventListener("click", e => {
   const b = e.target.closest("button[data-n]"); if (!b) return;
