@@ -131,7 +131,7 @@ const db = firebase.database();
     const w = function(){ try { return cb.apply(this, arguments); } catch (e) {
       const el = document.getElementById("err");
       const where = ((e.stack || "").split("\n").find(l => /\.html/.test(l)) || "").trim();
-      if (el) el.textContent += `エラー（${this && this.ref ? "" : ""}データ受信）：${e.message}${where ? "／" + where.replace(/^.*\//, "") : ""}\n`;
+      if (el) el.textContent += `エラー（データ受信）：${e.message}${where ? "／" + where.replace(/^.*\//, "") : ""}\n`;
     } };
     return orig.call(this, ev, w, cancel, ctx);
   };
@@ -339,6 +339,8 @@ function mountTurn(){
       <p class="desc">押したら確定です（あとから変えられません）。</p>`;
     J.el.querySelector(".marks").onclick = async e => {
       const b = e.target.closest(".mk"); if (!b) return;
+      const now = live && live.turn;
+      if (!now || !now.open || now.seq !== t.seq) { J.update(); return; } // もう締め切られた回答には送らない
       J.el.querySelectorAll(".mk").forEach(x => x.disabled = true);
       try { await vRef("t" + t.seq).transaction(cur => cur === null ? +b.dataset.v : undefined); } // まだ押していなければ記録
       catch (x) { showErr("採点の送信", x); }

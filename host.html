@@ -29,6 +29,8 @@ h3{font-size:15px;margin:14px 0 6px}
 .wrap{max-width:820px;margin:0 auto}
 .desc{color:var(--sub);font-size:14px;margin:4px 0 0}
 .main{background:var(--red);border-color:var(--red);color:#fff}
+.danger{border-color:var(--red);color:var(--red2)}
+.mv{min-height:36px;font-size:14px;padding:0 10px}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .warn{color:var(--red2);font-weight:700;font-size:14px}
 .seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px}
@@ -92,8 +94,6 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
 #nRounds{grid-template-columns:repeat(6,minmax(0,1fr))}
 .rd{border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px;background:var(--card)}
 .rdHead{display:flex;gap:8px;align-items:center}
-.rdHead input{flex:1;font-weight:700}
-.rdHead button{padding:0 10px;min-width:44px}
 .flow{margin-top:8px;font-size:14px}
 .flow b{color:var(--red2)}
 #rev{border:2px dashed var(--gold);border-radius:14px;padding:12px 14px;margin-top:16px}
@@ -116,8 +116,6 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
         <label>各試合の上位 <input id="revCount" type="number" min="1" max="6" inputmode="numeric"> 人が勝ち抜け（復活）</label>
       </div>
       <p class="desc">対象はこのラウンドまでの敗者全員です。人数が多いときは、採点形式の上限人数ごとに複数の試合に分かれます。</p>
-      <div>
-      </div>
       <p class="flow" id="revFlow"></p>
     </div>
   </div>
@@ -136,7 +134,6 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
 .seg button:disabled{text-decoration:line-through}
 .tierRow{margin:6px 0;padding:6px 0;border-bottom:1px solid var(--line)}
 .tierRow .tr{font-weight:700;width:100%}
-.mv{min-height:36px;font-size:14px;padding:0 10px}
 .pp{margin:10px 0 0;background:var(--card);border-radius:10px;padding:8px 12px;font-weight:700}
 .pp b{font:400 20px "Dela Gothic One",sans-serif;color:var(--red2)}
 .time{margin-top:14px;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 12px;font-weight:700}
@@ -163,7 +160,6 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
 #sumTable tr.revRow td{background:light-dark(#fff6d6,#2c2410)}
 #grand{margin-top:14px;font-weight:700;font-size:18px}
 #grand b{font:400 30px "Dela Gothic One",sans-serif;color:var(--red2)}
-#doneMsg{background:var(--card);border:2px solid var(--gold);border-radius:14px;padding:14px;margin-top:16px;font-weight:700}
 </style>
 <section id="s3" class="band" hidden><div class="wrap">
   <h2>確認</h2>
@@ -174,7 +170,7 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
   <div class="bracketBox"><h3>トーナメント表</h3><p class="desc">横にスクロールできます。</p><div id="br3"></div></div>
 
   <div class="acts"><button data-go="2">← ルールに戻る</button><button id="finish" class="main">設定を完了する</button></div>
-  <p class="desc" style="margin-top:14px" id="sampleNote">作業中の内容はこの端末に一時保存され、「設定を完了する」で部屋に保存されます。</p>
+  <p class="desc" style="margin-top:14px">作業中の内容はこの端末に一時保存され、「設定を完了する」で部屋に保存されます。</p>
 </div></section>
 </div>
 
@@ -205,12 +201,17 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
   <h2 style="margin-top:28px">参加者 <span id="count"></span></h2>
   <ul id="members"></ul>
   <p class="desc" id="noMember">まだ誰も入室していません。</p>
+  <div class="box" style="border-style:dashed;margin-top:16px">
+    <b>テスト用：ダミー参加者</b>
+    <p class="desc">架空の参加者を名簿に入れます。出場者にも審査員にもなり、審査員のときは自動でランダムに投票します（この主催者画面を開いている間だけ動きます）。</p>
+    <div class="acts"><button id="dum1">ダミーを1人追加</button><button id="dum5">5人追加</button><button id="dumDel" class="danger">ダミーを全員消す</button></div>
+  </div>
 
   <h2 style="margin-top:28px">大会設定</h2>
   <div id="setSum"></div>
   <div class="acts"><button id="editSet">大会設定を見直す</button></div>
 
-  <div class="acts" style="margin-top:36px"><button id="reset" class="danger" style="border-color:var(--red);color:var(--red2)">新しい大会を作る</button></div>
+  <div class="acts" style="margin-top:36px"><button id="reset" class="danger">新しい大会を作る</button></div>
   <p class="desc">今の部屋とは別の、新しい部屋と空欄の大会設定から始めます（今の参加者は入り直しが必要です）。</p>
 </div></section>
 
@@ -225,7 +226,6 @@ header h1{font:400 clamp(22px,5vw,30px)/1.05 "Dela Gothic One",sans-serif;margin
 .chip{min-height:44px;border-radius:99px;border:2px solid var(--line);background:var(--bg);padding:0 14px;font-weight:700;display:inline-flex;align-items:center}
 .chip.sel{background:var(--gold);border-color:var(--gold);color:#1d1a16}
 .chip.pl{border-color:var(--red)}
-.mv{min-height:36px;font-size:14px;padding:0 10px}
 .bigBtn{width:100%;min-height:60px;font-size:19px}
 .odaiCard{background:#fff8e6;color:#1d1a16;border-radius:8px;padding:14px 16px;box-shadow:0 5px 0 #8f2617;margin-top:12px}
 .odaiCard small{display:block;color:var(--red);font-weight:700}
@@ -283,29 +283,37 @@ const NUMS = ["一", "二", "三", "四", "五", "六"];             // ラウ�
 const FMT = {one: "通常加点", imp: "印象審査", add: "無限加点", time: "時間審査", duel: "決闘審査", tour: "大喜る26"}; // 採点形式の名前（並び順もこの順で表示）
 const ALL_FMTS = Object.keys(FMT);
 const PER_ANSWER = ["one", "duel", "tour"]; // 回答ごとに判定する形式
-const newRule = () => ({fmt: "add", limit: 3, ranked: true, vpts: [3, 2, 1], hold: 5,
-  mark: "ox", tiers: [{min: 0, pts: 0}, {min: 3, pts: 1}, {min: 5, pts: 2}, {min: 7, pts: 3}], // ④：○×か0〜3点、点数表
-  ippon: 3,  // ⑤：一本勝ちを認める審査員の最低人数
-  topN: 4,   // ⑥：1問で数える上位◯回答
-  nOdai: 2, timer: 4, target: "each", type: "rank", pts: [3, 2, 1], tie: "skip"});
-// 古い設定に、あとから増えた項目を足す
-const fillRule = R => { const d = newRule(); for (const k in d) if (R[k] === undefined) R[k] = d[k]; if (!Array.isArray(R.tiers)) R.tiers = d.tiers; return R; };
-let rid = 10; // ラウンドに付ける番号（通し番号）
-// 新しい大会の設定は、すべて空欄（未選択）から始める
+// ルールのひな形（すべて空欄＝未選択）。
+//   limit・ranked・vpts …印象審査、hold …時間審査、mark・tiers …通常加点、ippon …決闘審査、topN …大喜る26
 const blankRule = () => ({fmt: null, limit: null, ranked: null, vpts: [null, null, null], hold: null,
   mark: null, tiers: [{min: 0, pts: null}], ippon: null, topN: null,
   nOdai: null, timer: null, target: null, type: null, pts: [null, null, null], tie: null});
-const sample = () => ({
-  step: 1, done: false, expected: null, fmts: [...ALL_FMTS],
-  rounds: [],
-  revival: {on: false, before: null, count: null, rule: blankRule()}
-});
+// Firebase は空（null）の項目を保存しないので、読み込んだ設定の欠けた項目を「空欄」で補う
+const fillRule = R => {
+  const d = blankRule();
+  for (const k in d) if (R[k] === undefined) R[k] = d[k];
+  for (const k of ["vpts", "pts"]) R[k] = Array.from({length: 3}, (_, i) => R[k][i] ?? null);
+  if (!Array.isArray(R.tiers) || !R.tiers.length) R.tiers = d.tiers;
+  return R;
+};
+// 新しい大会の設定は、すべて空欄（未選択）から始める
+const blankSettings = () => ({step: 1, expected: null, fmts: [...ALL_FMTS], rounds: [],
+  revival: {on: false, before: null, count: null, rule: blankRule()}});
+// 読み込んだ設定（端末の一時保存、または Firebase）を、画面で扱える形に整える
+function normalize(st){
+  st.rounds = arr(st.rounds);
+  st.rounds.forEach(r => { r.rule = fillRule(r.rule || {}); r.matches = r.matches ?? null; r.adv = r.adv ?? null; });
+  st.revival = Object.assign({on: false, before: null, count: null}, st.revival);
+  st.revival.rule = fillRule(st.revival.rule || {});
+  if (!Array.isArray(st.fmts) || !st.fmts.length) st.fmts = [...ALL_FMTS];
+  st.expected = st.expected ?? null;
+  return st;
+}
+const arr = x => Array.isArray(x) ? x : x ? Object.values(x) : []; // Firebase の配列は形が変わることがあるので、安全に配列にする
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
-S = S || sample();
-rid = Math.max(rid, 10, ...S.rounds.map(r => r.id + 1));
-if (!Array.isArray(S.fmts) || !S.fmts.length) S.fmts = [...ALL_FMTS]; // この大会で使う採点形式
-S.rounds.forEach(r => fillRule(r.rule)); fillRule(S.revival.rule);
+S = normalize(S || blankSettings());
+let rid = Math.max(10, ...S.rounds.map(r => r.id + 1)); // ラウンドに付ける通し番号
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 
 const $ = id => document.getElementById(id);
@@ -317,7 +325,7 @@ const minutes = m => m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? (m % 60) +
 ------------------------------------------------------------ */
 const ok = x => typeof x === "number" && x > 0; // 入力済みの数字か
 const T0 = R => (R.timer || 0) * (R.nOdai || 0);  // 1試合の回答時間（未入力なら0）
-function simulate(){
+function simulate(S){
   let people = ok(S.expected) ? S.expected : null, losers = 0; // null = まだ計算できない
   const out = [];
   S.rounds.forEach((r, i) => {
@@ -360,7 +368,7 @@ function simulate(){
 const perText = x => x.perMin === null || x.perMin === undefined ? "？人" : x.perMin === x.perMax ? `${x.perMax}人` : `${x.perMin}〜${x.perMax}人`;
 
 // まだ入力・選択されていない項目の一覧（これが空になるまで設定は完了できない）
-function missingItems(){
+function missingItems(S){
   const m = [];
   if (!ok(S.expected)) m.push("参加予定人数");
   if (!S.rounds.length) m.push("ラウンドの数");
@@ -497,7 +505,7 @@ function setInfo(id, x, tail){
 
 // 人数の流れ・所要時間・警告を更新（入力中でも欄を壊さない）
 function updateFlow(){
-  const sim = simulate();
+  const sim = simulate(S);
   let total = 0, warnCount = 0;
   for (const x of sim) {
     total += x.time; warnCount += x.warns.length;
@@ -534,12 +542,11 @@ function updateFlow(){
 // トーナメント表：ラウンドを列にして左から右へ並べる。矛盾があれば「組めません」と理由を出す
 function drawBracket(sim){
   if (!S.rounds.length || !ok(S.expected) || sim.some(x => x.incomplete)) {
-    const need = missingItems().filter(m => !m.includes("：") || /試合数|勝ち上がり人数|入れる位置|勝ち抜け人数/.test(m)); // 採点形式は②で選ぶので、ここでは求めない
+    const need = missingItems(S).filter(m => !m.includes("：") || /試合数|勝ち上がり人数|入れる位置|勝ち抜け人数/.test(m)); // 採点形式は②で選ぶので、ここでは求めない
     return `<div class="ng" style="border-color:var(--line)"><b>入力するとトーナメント表が出ます</b><ul>${need.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>`;
   }
   const problems = [];
   for (const x of sim) for (const w of x.warns) problems.push(`${x.rev ? "敗者復活戦" : x.r.name}：${w}`);
-  if (S.expected < 2) problems.push("参加予定人数が2人未満です");
   if (problems.length) return `<div class="ng"><b>トーナメントが組めません</b><ul>${problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>`;
   // 人数を試合に配る（割り切れないときは前の試合から1人ずつ多く）
   const split = (n, m) => Array.from({length: m}, (_, k) => Math.floor(n / m) + (k < n % m ? 1 : 0));
@@ -589,7 +596,7 @@ function renderS3(){
     <td>${esc(ruleShort(x.rule))}<br>${x.rule.nOdai ?? "？"}題×${x.rule.timer ?? "？"}分</td>
     <td class="t">${minutes(x.time)}</td></tr>`).join("");
   $("grand").innerHTML = `大会全体の回答時間 <b>${minutes(total)}</b><br><span class="desc">試合の入れ替えや集計の時間は含みません。</span>`;
-  const miss = missingItems();
+  const miss = missingItems(S);
   $("sumWarn").innerHTML = (miss.length ? `<b>まだ入力されていない項目があります（完了するには、すべて入力してください）</b><ul style="margin:6px 0 10px">${miss.map(m => `<li>${esc(m)}</li>`).join("")}</ul>` : "") +
     (warnCount ? `⚠ 確認が必要な項目が${warnCount}件あります。前のステップで赤字の内容を確認してください（このままでも完了はできます）。` : "");
   $("finish").textContent = roomId ? "設定を保存する" : "設定を完了して部屋を作る";
@@ -607,11 +614,10 @@ function render(){
 // ステップの移動
 document.addEventListener("click", e => {
   const g = e.target.closest("[data-go]"); if (!g) return;
-  S.step = +g.dataset.go; S.done = false; render();
+  S.step = +g.dataset.go; render();
 });
 
-// ステップ1：数字や名前の入力
-// 数字の入力：空欄にしたら「未入力」に戻す
+// ステップ1：数字の入力（空欄にしたら「未入力」に戻す）
 const numOrNull = (t, min) => { const v = Math.round(+t.value); return t.value === "" || isNaN(v) || v < min ? null : v; };
 $("expected").addEventListener("input", e => { S.expected = numOrNull(e.target, 2); updateFlow(); });
 $("rounds").addEventListener("input", e => {
@@ -624,8 +630,7 @@ function renderRevOptions(){
   $("revBefore").innerHTML = `<option value="">選んでください</option>` + S.rounds.slice(1).map(r => `<option value="${r.id}">${esc(r.name)}の前</option>`).join("");
   $("revBefore").value = S.revival.before ?? "";
 }
-// ステップ1：ラウンドの追加・移動・削除
-// この大会で使う採点形式：オン／オフ（最低1つは残す）。使わなくなった形式のラウンドは、残っている形式に切り替える
+// ステップ2：この大会で使う採点形式：オン／オフ（最低1つは残す）。使わなくなった形式のラウンドは、残っている形式に切り替える
 $("useFmts").addEventListener("click", e => {
   const b = e.target.closest("button[data-fmt]"); if (!b) return;
   const k = b.dataset.fmt;
@@ -658,7 +663,7 @@ $("clearSet").onclick = () => {
   const b = $("clearSet");
   if (!armedC) { armedC = true; b.textContent = "もう一度押すと空にします"; tmC = setTimeout(() => { armedC = false; b.textContent = "設定を空にする"; }, 3000); return; }
   clearTimeout(tmC); armedC = false; b.textContent = "設定を空にする";
-  const fm = S.fmts; S = sample(); S.fmts = fm; S.step = 1; renderS1();
+  const fm = S.fmts; S = blankSettings(); S.fmts = fm; S.step = 1; renderS1();
 };
 // ステップ1：敗者復活戦
 $("revOn").onchange = e => { S.revival.on = e.target.checked; $("revOpts").hidden = !S.revival.on; updateFlow(); };
@@ -716,15 +721,17 @@ const db = firebase.database();
     const w = function(){ try { return cb.apply(this, arguments); } catch (e) {
       const el = document.getElementById("err");
       const where = ((e.stack || "").split("\n").find(l => /\.html/.test(l)) || "").trim();
-      if (el) el.textContent += `エラー（${this && this.ref ? "" : ""}データ受信）：${e.message}${where ? "／" + where.replace(/^.*\//, "") : ""}\n`;
+      if (el) el.textContent += `エラー（データ受信）：${e.message}${where ? "／" + where.replace(/^.*\//, "") : ""}\n`;
     } };
     return orig.call(this, ev, w, cancel, ctx);
   };
 })();
 const showErr = (where, e) => { $("err").textContent += `${where}：${e.code || ""} ${e.message || e}\n`; };
 const ROOM_KEY = "oogiri-host-room"; // この端末で主催している部屋の番号
-let myUid = null, roomId = null, saved = null, memberCount = 0;
+const nameKey = n => encodeURIComponent(n).replace(/\./g, "%2E"); // 名前をデータベースの見出しに使える形にする（参加者ページと同じ）
+let myUid = null, roomId = null, saved = null;
 let memberMap = {}, memberOrder = [];       // 参加者：uid → 名前、入室順
+let dummies = new Set();                    // テスト用のダミー参加者のuid
 let game = null, live = null, judgesNow = {}; // 大会の進行、いまの試合、いまの試合の審査員
 let votesNow = {}, turnsNow = {};           // いまの試合の票（審査員ごと）、回答の記録（④⑤⑥）
 let gTab = "prog";                          // 進行画面のタブ（prog = 進行、list = 一覧）
@@ -737,15 +744,20 @@ function showMode(m){
   $("wiz").hidden = $("wizHead").hidden = m !== "wiz";
   $("vRoom").hidden = m !== "room";
   $("vGame").hidden = m !== "game";
-  $("gameTabs").hidden = !game || m === "wiz";
-  $("gameTabs").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.gt === "room" ? m === "room" : m === "game" && b.dataset.gt === gTab));
+  updateTabs();
   if (m === "wiz") render();
   if (m === "game") renderGame();
   window.scrollTo({top: 0});
 }
 
+// 上のタブ（進行／一覧／部屋・参加者）：大会が始まっていて、設定画面でないときだけ出す
+function updateTabs(){
+  $("gameTabs").hidden = !game || mode === "wiz";
+  $("gameTabs").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.gt === "room" ? mode === "room" : mode === "game" && b.dataset.gt === gTab));
+}
+
 // 保存する設定：作業用の項目（今のステップなど）は除く
-const settingsOf = () => { const c = JSON.parse(JSON.stringify(S)); delete c.step; delete c.done; return c; };
+const settingsOf = () => { const c = JSON.parse(JSON.stringify(S)); delete c.step; return c; };
 
 /* ---------- 部屋を作る ---------- */
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // まぎらわしい 0/O, 1/I は使わない
@@ -753,14 +765,14 @@ const makeId = () => Array.from({length: 6}, () => CHARS[Math.floor(Math.random(
 async function createRoom(settings){
   let id, snap;
   do { id = makeId(); snap = await db.ref("rooms/" + id + "/hostUid").get(); } while (snap.exists());
-  await db.ref("rooms/" + id).set({hostUid: myUid, createdAt: firebase.database.ServerValue.TIMESTAMP, status: "lobby", settings});
+  await db.ref("rooms/" + id).set({hostUid: myUid, createdAt: firebase.database.ServerValue.TIMESTAMP, settings});
   try { localStorage.setItem(ROOM_KEY, id); } catch(e) {}
   return id;
 }
 
 /* ---------- 「設定を完了する」 ---------- */
 async function finishSetup(){
-  const miss = missingItems();
+  const miss = missingItems(S);
   if (miss.length) { await ask("まだ入力されていない項目があります。\n\n・" + miss.join("\n・")); return; }
   const b = $("finish"); b.disabled = true;
   try {
@@ -793,12 +805,11 @@ function openRoom(id){
   // 参加者の名簿（入室した順）
   const mRef = db.ref(`rooms/${id}/members`).orderByChild("joinedAt");
   const onM = mRef.on("value", snap => {
-    const list = []; memberMap = {}; memberOrder = [];
-    snap.forEach(c => { list.push(c.val().name); memberMap[c.key] = c.val().name; memberOrder.push(c.key); });
+    const list = []; memberMap = {}; memberOrder = []; dummies = new Set();
+    snap.forEach(c => { list.push(c.val().name); memberMap[c.key] = c.val().name; memberOrder.push(c.key); if (c.val().dummy) dummies.add(c.key); });
     if (mode === "game") renderGame();
     $("members").innerHTML = "";
     for (const n of list) { const li = document.createElement("li"); li.textContent = n; $("members").appendChild(li); }
-    memberCount = list.length;
     $("count").textContent = `${list.length}人`;
     $("noMember").hidden = list.length > 0;
     $("fitN").textContent = list.length; $("fitBox").hidden = list.length < 2;
@@ -809,7 +820,7 @@ function openRoom(id){
   const sRef = db.ref(`rooms/${id}/settings`);
   let first = true;
   const onS = sRef.on("value", snap => {
-    saved = snap.val();
+    saved = snap.val() ? normalize(snap.val()) : null;
     renderSummary();
     if (first) {
       first = false;
@@ -825,31 +836,29 @@ function openRoom(id){
 /* ---------- ロビーに出す設定のまとめ ---------- */
 function renderSummary(){
   if (!saved) { $("setSum").textContent = "まだ設定されていません。"; return; }
-  const keep = S; S = Object.assign({}, saved); // 計算を借りるため、一時的に保存済みの設定に切り替える
-  if (!Array.isArray(S.fmts)) S.fmts = [...ALL_FMTS];
-  const sim = simulate(); S = keep;
+  const sim = simulate(saved), first = stagesOf(saved)[0];
   const total = sim.reduce((a, x) => a + x.time, 0);
-  $("startHint").textContent = `${stagesOf(saved)[0] ? stagesOf(saved)[0].name : "最初のラウンド"}の振り分けを始めます。いま入室している人を、ランダムで試合に振り分けます。`;
+  $("startHint").textContent = `${first ? first.name : "最初のラウンド"}の振り分けを始めます。いま入室している人を、ランダムで試合に振り分けます。`;
   $("setSum").innerHTML = `<b>参加予定 ${saved.expected}人・回答時間 合計${minutes(total)}</b><ol>` +
     sim.map(x => `<li>${esc(x.rev ? "敗者復活戦" : x.r.name)}：${x.matches}試合・1試合${perText(x)}・${esc(FMT[x.rule.fmt])}</li>`).join("") + "</ol>" +
     (sim.some(x => x.warns.length) ? `<p class="warn" style="margin:8px 0 0">⚠ 確認が必要な項目があります。「大会設定を見直す」から確認してください。</p>` : "");
 }
 
 $("editSet").onclick = () => {
-  if (saved) { S = Object.assign(JSON.parse(JSON.stringify(saved)), {step: 1}); if (!Array.isArray(S.fmts)) S.fmts = [...ALL_FMTS]; rid = Math.max(rid, ...S.rounds.map(r => r.id + 1)); }
+  if (saved) { S = Object.assign(JSON.parse(JSON.stringify(saved)), {step: 1}); rid = Math.max(rid, ...S.rounds.map(r => r.id + 1)); }
   $("status").textContent = "";
   showMode("wiz");
 };
-$("fitMembers").onclick = () => { S.expected = memberCount; renderS1(); };
+$("fitMembers").onclick = () => { S.expected = memberOrder.length; renderS1(); };
 
-// 作り直しは「2回押し」で確定：今の設定のまま、新しい部屋を作る
+// 新しい大会を作る（2回押しで確定）：部屋も設定も新しく
 let armedR = false, tmR;
 $("reset").onclick = async () => { // 新しい大会：部屋も設定も新しく
   const b = $("reset");
   if (!armedR) { armedR = true; b.textContent = "もう一度押すと新しい大会を作ります"; tmR = setTimeout(() => { armedR = false; b.textContent = "新しい大会を作る"; }, 3000); return; }
   clearTimeout(tmR); armedR = false; b.textContent = "新しい大会を作る";
   try {
-    S = sample(); save();      // 設定を空欄に戻す
+    S = blankSettings(); save();      // 設定を空欄に戻す
     game = null; live = null;  // 前の大会の進行は持ち込まない
     openRoom(await createRoom(null)); // 設定のない部屋 → 開くと大会設定の画面になる
   } catch (e) { showErr("部屋づくり", e); }
@@ -883,14 +892,13 @@ function stagesOf(st){
   if (!st || !st.rounds) return [];
   const out = [];
   st.rounds.forEach((r, i) => {
-    if (st.revival && st.revival.on && st.revival.before === r.id && i > 0) out.push({kind: "rev", name: "敗者復活戦", rule: fillRule(st.revival.rule)});
-    out.push({kind: "round", name: r.name, rule: fillRule(r.rule), matches: r.matches, adv: r.adv, last: i === st.rounds.length - 1});
+    if (st.revival && st.revival.on && st.revival.before === r.id && i > 0) out.push({kind: "rev", name: "敗者復活戦", rule: st.revival.rule});
+    out.push({kind: "round", name: r.name, rule: r.rule, matches: r.matches, adv: r.adv, last: i === st.rounds.length - 1});
   });
   return out;
 }
 const stageNow = () => stagesOf(saved)[game ? game.stage : 0] || {name: "ラウンド", rule: {fmt: "add", nOdai: 2, timer: 4}};
 const nameOf = u => memberMap[u] || "（退出した人）";
-const arr = x => Array.isArray(x) ? x : x ? Object.values(x) : []; // データベースの配列は空だと消えるので、安全に配列にする
 // 試合ごとの出場者。Firebase は空の一覧を保存しないので、試合の数だけ枠を作り、消えた枠は0人として扱う
 const groupsOf = () => { const raw = (game && game.groups) || {}; return Array.from({length: arr(game && game.st).length}, (_, i) => arr(raw[i])); };
 const matchKey = i => `${game.stage}-${i}`;
@@ -913,7 +921,7 @@ function watchGame(id){
     if (game && !had && mode === "room") showMode("game");
     if (!game && mode === "game") showMode("room");
     watchJudges();
-    if (mode === "game") renderGame(); else if (mode) showMode(mode);
+    if (mode === "game") renderGame(); else updateTabs();
   }, e => showErr("進行の読み込み", e));
   const onL = lRef.on("value", snap => { live = snap.val(); if (mode === "game") renderGame(); }, e => showErr("お題の読み込み", e));
   offs.push(() => { gRef.off("value", onG); lRef.off("value", onL); if (offJudges) offJudges(); });
@@ -1077,8 +1085,10 @@ function bindJudgePick(){
 }
 
 /* ---------- 点数の計算（途中経過と、このあとの集計で使う） ---------- */
+// 回答の記録を [番号, {who, oi}] の一覧にする。番号が1から始まるので、Firebase が配列で返すと0番が空（null）になる。それを除く
+const turnList = () => Object.entries(turnsNow || {}).filter(([, t]) => t && t.who);
 // 1回答の点：④ = 得点表、⑤ = ○の数、⑥ = 最低と最高を除いた4つの積（全員3点なら100点）
-function turnVals(seq){ return Object.values(votesNow).map(v => v && v["t" + seq]).filter(x => x !== undefined && x !== null); }
+function turnVals(seq){ return Object.values(votesNow || {}).map(v => v && v["t" + seq]).filter(x => x !== undefined && x !== null); }
 function answerScore(rule, vals){
   if (rule.fmt === "duel") return vals.filter(v => v === 1).length;
   if (rule.fmt === "one") {
@@ -1101,7 +1111,7 @@ function perOdai(rule, players, nOdai){
   const add = (u, i, v) => { if (out[u] && i < nOdai) out[u][i] += v; };
   if (PER_ANSWER.includes(rule.fmt)) {
     const byOdai = {}; // ⑥は上位◯回答だけを数えるので、いったん回答ごとの点を集める
-    for (const [seq, t] of Object.entries(turnsNow || {})) {
+    for (const [seq, t] of turnList()) {
       const sc = answerScore(rule, turnVals(seq));
       if (rule.fmt === "tour") ((byOdai[t.who] = byOdai[t.who] || {})[t.oi] = byOdai[t.who][t.oi] || []).push(sc);
       else add(t.who, t.oi, sc);
@@ -1110,7 +1120,7 @@ function perOdai(rule, players, nOdai){
       add(u, +i, byOdai[u][i].sort((a, b) => b - a).slice(0, rule.topN || 4).reduce((a, b) => a + b, 0));
     return out;
   }
-  for (const v of Object.values(votesNow)) for (let i = 0; i < nOdai; i++) {
+  for (const v of Object.values(votesNow || {})) for (let i = 0; i < nOdai; i++) {
     const o = v && v["o" + i]; if (!o) continue;
     for (const [u, x] of Object.entries(o)) {
       if (rule.fmt === "imp") add(u, i, x > 0 && x <= rule.limit ? (rule.ranked ? (rule.vpts[x - 1] || 0) : 1) : 0);
@@ -1123,8 +1133,11 @@ const unitOf = R => ({add: "回", imp: R.ranked ? "pt" : "票", time: "秒", one
 const fmtNum = x => Math.round(x * 10) / 10;
 function tallyHTML(st, players){
   const R = st.rule, P = perOdai(R, players, R.nOdai), u = unitOf(R);
-  const cnt = {}; for (const t of Object.values(turnsNow || {})) cnt[t.who] = (cnt[t.who] || 0) + 1;
-  const xs = {}; if (R.fmt === "duel") for (const [seq, t] of Object.entries(turnsNow || {})) xs[t.who] = (xs[t.who] || 0) + turnVals(seq).filter(v => v === 0).length;
+  const cnt = {}, xs = {}; // 回答の数、決闘審査の×の数
+  for (const [seq, t] of turnList()) {
+    cnt[t.who] = (cnt[t.who] || 0) + 1;
+    if (R.fmt === "duel") xs[t.who] = (xs[t.who] || 0) + turnVals(seq).filter(v => v === 0).length;
+  }
   return `<table class="tally"><thead><tr><th>出場者</th>${P[players[0]] ? P[players[0]].map((_, i) => `<th>お題${i + 1}</th>`).join("") : ""}<th>合計</th></tr></thead><tbody>` +
     players.map(p => `<tr><td>${esc(nameOf(p))}${PER_ANSWER.includes(R.fmt) ? `<br><small>${cnt[p] || 0}回答${R.fmt === "duel" ? `・×${xs[p] || 0}` : ""}</small>` : ""}</td>${P[p].map(v => `<td>${fmtNum(v)}</td>`).join("")}<td><b>${fmtNum(P[p].reduce((a, b) => a + b, 0))}${u}</b></td></tr>`).join("") + `</tbody></table>`;
 }
@@ -1141,7 +1154,7 @@ function turnHTML(st, players){
       <p class="desc">まだ：${J.filter(u => !got.includes(u)).map(u => esc(judgesNow[u])).join("、") || "なし"}</p>
       ${R.fmt === "tour" ? `<p class="desc">大喜る26は6人そろうまで待ちます。押せない人がいるときは、審査員を交代してください。</p>` : `<button id="closeTurn" class="bigBtn">締め切る（選択画面に戻る）</button>`}</div>`;
   }
-  const cnt = {}; for (const x of Object.values(turnsNow || {})) if (x.oi === live.odai) cnt[x.who] = (cnt[x.who] || 0) + 1;
+  const cnt = {}; for (const [, x] of turnList()) if (x.oi === (live.odai || 0)) cnt[x.who] = (cnt[x.who] || 0) + 1;
   return `<div class="box"><h3>回答した人を選ぶ</h3><div class="pickGrid">${players.map(u => `<button class="pick" data-who="${esc(u)}">${esc(nameOf(u))}<small>このお題 ${cnt[u] || 0}回答</small></button>`).join("")}</div></div>`;
 }
 function bindTurn(st){
@@ -1216,9 +1229,11 @@ function renderLive(st){
       : `<button id="endMatch" class="main bigBtn" style="margin-top:16px">試合を終える</button>`;
     h += `<p class="desc">投票は、次へ進めるまで受け付けます。</p>`;
   }
+  if ([...dummies].length) h += `<div class="box" style="border-style:dashed"><h3>ダミーの自動投票 <button class="mv" id="botBtn">${botOn ? "オン → 止める" : "オフ → 動かす"}</button></h3><p class="desc">テスト用。出場していないダミーが審査に参加し、ランダムに投票します。</p></div>`;
   h += `<div class="box"><h3>途中経過 <button class="mv" id="tallyBtn">${showTally ? "隠す" : "見る"}</button></h3><div id="tallyBox">${showTally ? tallyHTML(st, players) : ""}</div></div>`;
   $("gProg").innerHTML = h;
   bindJudgePick();
+  if ($("botBtn")) $("botBtn").onclick = () => { botOn = !botOn; $("botBtn").textContent = botOn ? "オン → 止める" : "オフ → 動かす"; };
   $("tallyBtn").onclick = () => { showTally = !showTally; $("tallyBtn").textContent = showTally ? "隠す" : "見る"; $("tallyBox").innerHTML = showTally ? tallyHTML(st, players) : ""; };
 
   if (!L.shown) {
@@ -1307,6 +1322,72 @@ function renderList(){
     gTab = "prog";
   };
 }
+
+/* ============================================================
+   テスト用：ダミー参加者と自動投票（主催者画面を開いている間だけ動く）
+============================================================ */
+let botOn = true;
+async function addDummies(n){
+  let k = 1; const used = new Set(Object.values(memberMap));
+  for (let c = 0; c < n; c++) {
+    while (used.has(`ダミー${k}`)) k++;
+    const name = `ダミー${k}`, id = `dummy-${Date.now()}-${k}`; used.add(name);
+    await db.ref(`rooms/${roomId}/names/${nameKey(name)}`).set(id);
+    await db.ref(`rooms/${roomId}/members/${id}`).set({name, joinedAt: firebase.database.ServerValue.TIMESTAMP, dummy: true});
+  }
+}
+$("dum1").onclick = () => addDummies(1).catch(e => showErr("ダミー追加", e));
+$("dum5").onclick = () => addDummies(5).catch(e => showErr("ダミー追加", e));
+$("dumDel").onclick = async () => {
+  if (!await ask("ダミー参加者を全員、名簿から消します。")) return;
+  for (const id of dummies) {
+    if (live && live.key) await db.ref(`rooms/${roomId}/judges/${live.key}/${id}`).remove(); // 今の試合の審査員からも外す（大喜る26が止まらないように）
+    await db.ref(`rooms/${roomId}/members/${id}`).remove();
+    if (memberMap[id]) await db.ref(`rooms/${roomId}/names/${nameKey(memberMap[id])}`).remove();
+  }
+};
+
+const rnd = n => Math.floor(Math.random() * n);
+const botMem = {}; // ダミーごとの手元の数（加点・時間）と、印象審査で投票済みか
+let botBusy = false; // 通信が遅いときに、前回の処理が終わる前に次が始まらないようにする
+setInterval(async () => {
+  if (botBusy) return;
+  botBusy = true;
+  try {
+    if (!botOn || !roomId || !game || game.cur < 0 || !live || !dummies.size) return;
+    const st = stageNow(), R = st.rule, key = live.key, oi = live.odai || 0;
+    const players = groupsOf()[game.cur] || [];
+    const J = judgesNow || {};
+    const myDummies = [...dummies].filter(u => !players.includes(u));
+    // 審査に参加（大喜る26は主催者が指名するので、勝手には入らない）
+    if (R.fmt !== "tour") for (const u of myDummies) if (!J[u] && Math.random() < 0.5) await db.ref(`rooms/${roomId}/judges/${key}/${u}`).set(memberMap[u]);
+    if (!live.shown) return;
+    const judging = myDummies.filter(u => J[u]);
+    for (const u of judging) {
+      const mem = botMem[`${key}|${u}|${oi}`] = botMem[`${key}|${u}|${oi}`] || {cnt: {}, imp: false};
+      const base = `rooms/${roomId}/votes/${key}/${u}`;
+      if (R.fmt === "add" && Math.random() < 0.5) { // 時々、誰かのスイッチを押す
+        const p = players[rnd(players.length)]; mem.cnt[p] = (mem.cnt[p] || 0) + 1 + rnd(2);
+        await db.ref(`${base}/o${oi}`).set(mem.cnt);
+      }
+      if (R.fmt === "time" && Math.random() < 0.4) { // 時々、誰かを0.5〜3秒押す
+        const p = players[rnd(players.length)]; mem.cnt[p] = Math.round(((mem.cnt[p] || 0) + 0.5 + Math.random() * 2.5) * 10) / 10;
+        await db.ref(`${base}/o${oi}/${p}`).set(mem.cnt[p]);
+      }
+      if (R.fmt === "imp" && !mem.imp && Math.random() < 0.3) { // お題ごとに1回、ランダムに選ぶ
+        mem.imp = true;
+        const pick = [...players].sort(() => Math.random() - 0.5).slice(0, 1 + rnd(R.limit || 1));
+        await db.ref(`${base}/o${oi}`).set(Object.fromEntries(pick.map((p, i) => [p, i + 1])));
+      }
+      const t = live.turn;
+      if (PER_ANSWER.includes(R.fmt) && t && t.open && !(votesNow[u] && votesNow[u]["t" + t.seq] !== undefined) && Math.random() < 0.5) {
+        const v = R.fmt === "tour" ? 1 + rnd(3) : R.fmt === "one" && R.mark === "score" ? rnd(4) : (Math.random() < 0.6 ? 1 : 0);
+        await db.ref(`${base}/t${t.seq}`).transaction(cur => cur === null ? v : undefined);
+      }
+    }
+  } catch (e) { showErr("ダミーの自動投票", e); }
+  finally { botBusy = false; }
+}, 1000);
 }
 </script>
 </body>
