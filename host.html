@@ -340,6 +340,7 @@ function simulate(S){
       const m = Math.max(1, Math.ceil(losers / cap));
       const revived = Math.min(losers, m * S.revival.count);
       out.push({rev: true, people: losers, matches: m, perMin: Math.floor(losers / m), perMax: Math.ceil(losers / m),
+        judMin: S.expected - Math.ceil(losers / m), judMax: S.expected - Math.floor(losers / m),
         next: revived, rule: R, time: T0(R) * m,
         warns: losers === 0 ? ["敗者復活戦の対象者がいません"] : S.revival.count >= Math.floor(losers / m) ? ["復活人数が1試合の人数以上です"] : []});
       people += revived; losers -= revived;
@@ -357,14 +358,19 @@ function simulate(S){
     if (perMin < 2) warns.push("1試合の人数が2人未満です");
     if (r.rule.fmt === "duel" && perMin !== 2) warns.push("決闘審査は1試合2人ちょうどにしてください");
     if (r.rule.fmt === "duel" && !last && r.adv !== 1) warns.push("決闘審査の勝ち上がりは1人にしてください");
-    if (r.rule.fmt === "tour" && S.expected - perMax < 6) warns.push(`大喜る26は審査員6人が必要ですが、出場者を除くと${S.expected - perMax}人しかいません`);
+    const judMin = S.expected - perMax, judMax = S.expected - perMin;
+    if (r.rule.fmt === "tour" && judMin < 6) warns.push(`大喜る26は審査員6人が必要ですが、出場者を除くと${judMin}人しかいません`);
+    if (r.rule.fmt === "duel" && ok(r.rule.ippon) && r.rule.ippon > judMax) warns.push(`一本勝ちの条件（審査員${r.rule.ippon}人以上）に、審査員の見込み（${judText({judMin, judMax})}）が届きません`);
+    if (judMax < 1) warns.push("出場者以外に審査できる人がいません");
     if (!last && r.adv >= perMin) warns.push("勝ち上がり人数が1試合の人数以上です（全員が勝ち上がってしまいます）");
-    out.push({r, i, last, people, matches: r.matches, perMin, perMax, next, rule: r.rule,
+    out.push({r, i, last, people, matches: r.matches, perMin, perMax, judMin, judMax, next, rule: r.rule,
       time: T0(r.rule) * r.matches, warns});
     if (!last) { losers += people - next; people = next; }
   });
   return out;
 }
+// 審査員の見込み：参加予定人数から、その試合の出場者を引いた人数（主催者は含まない）
+const judText = x => x.judMin === undefined || x.judMin === null || isNaN(x.judMin) ? "？人" : x.judMin === x.judMax ? `${x.judMax}人` : `${x.judMin}〜${x.judMax}人`;
 const perText = x => x.perMin === null || x.perMin === undefined ? "？人" : x.perMin === x.perMax ? `${x.perMax}人` : `${x.perMin}〜${x.perMax}人`;
 
 // まだ入力・選択されていない項目の一覧（これが空になるまで設定は完了できない）
@@ -493,8 +499,8 @@ function renderS1(){
 // ルール画面のカードに、そのラウンドの1試合あたりの人数を出す（①全体の構成の計算から）
 function setInfo(id, x, tail){
   const el = $(id), sm = $(id + "s"); if (!el) return;
-  el.innerHTML = `1試合あたり <b>${perText(x)}</b>　<span style="font-weight:400">${x.matches ?? "？"}試合・${tail}</span>`;
-  if (sm) sm.textContent = `${x.matches ?? "？"}試合・1試合${perText(x)}`;
+  el.innerHTML = `1試合あたり <b>${perText(x)}</b>　<span style="font-weight:400">${x.matches ?? "？"}試合・${tail}</span><br><span style="font-weight:400">審査員の見込み <b>${judText(x)}</b></span>`;
+  if (sm) sm.textContent = `${x.matches ?? "？"}試合・1試合${perText(x)}・審査員${judText(x)}`;
   // 1試合の人数が上限を超える採点形式は選べないようにする（今選んでいる形式はそのまま、警告で知らせる）
   el.closest(".body").querySelectorAll('button[data-k="fmt"]').forEach(b => {
     const over = x.perMax > CAP[b.dataset.v] && b.getAttribute("aria-pressed") !== "true";
@@ -518,13 +524,13 @@ function updateFlow(){
       continue;
     }
     if (x.rev) {
-      $("revFlow").innerHTML = `対象 <b>${x.people}人</b> → ${x.matches}試合（1試合${perText(x)}）→ <b>${x.next}人</b>が復活` + w;
+      $("revFlow").innerHTML = `対象 <b>${x.people}人</b> → ${x.matches}試合（1試合${perText(x)}）→ <b>${x.next}人</b>が復活<br><span class="desc">審査員の見込み：${judText(x)}</span>` + w;
       const t = $("tm-rev"); if (t) t.innerHTML = tmT(x);
       const h = $("hd-rev"); if (h) h.textContent = minutes(x.time);
       setInfo("in-rev", x, `上位${S.revival.count}人が復活`);
     } else {
       const f = $("fl" + x.r.id);
-      if (f) f.innerHTML = `<b>${x.people}人</b> → 1試合${perText(x)}` + (x.last ? " → 優勝決定" : ` → <b>${x.next}人</b>が次へ`) + w;
+      if (f) f.innerHTML = `<b>${x.people}人</b> → 1試合${perText(x)}` + (x.last ? " → 優勝決定" : ` → <b>${x.next}人</b>が次へ`) + `<br><span class="desc">審査員の見込み：${judText(x)}</span>` + w;
       const t = $("tm" + x.r.id); if (t) t.innerHTML = tmT(x) + w;
       const h = $("hd" + x.r.id); if (h) h.textContent = minutes(x.time);
       setInfo("in" + x.r.id, x, x.last ? "優勝決定" : `上位${x.r.adv}人が勝ち上がり`);
@@ -592,7 +598,7 @@ function renderS3(){
   const {sim, total, warnCount} = updateFlow();
   $("sumTable").tBodies[0].innerHTML = sim.map(x => `<tr class="${x.rev ? "revRow" : ""}">
     <td><b>${esc(x.rev ? "敗者復活戦" : x.r.name)}</b></td>
-    <td>${x.matches ?? "？"}試合・1試合${perText(x)}<br>${x.rev ? `${x.next ?? "？"}人が復活` : x.last ? "優勝決定" : `上位${x.r.adv ?? "？"}人が勝ち上がり`}</td>
+    <td>${x.matches ?? "？"}試合・1試合${perText(x)}<br>審査員 ${judText(x)}<br>${x.rev ? `${x.next ?? "？"}人が復活` : x.last ? "優勝決定" : `上位${x.r.adv ?? "？"}人が勝ち上がり`}</td>
     <td>${esc(ruleShort(x.rule))}<br>${x.rule.nOdai ?? "？"}題×${x.rule.timer ?? "？"}分</td>
     <td class="t">${minutes(x.time)}</td></tr>`).join("");
   $("grand").innerHTML = `大会全体の回答時間 <b>${minutes(total)}</b><br><span class="desc">試合の入れ替えや集計の時間は含みません。</span>`;
@@ -840,7 +846,7 @@ function renderSummary(){
   const total = sim.reduce((a, x) => a + x.time, 0);
   $("startHint").textContent = `${first ? first.name : "最初のラウンド"}の振り分けを始めます。いま入室している人を、ランダムで試合に振り分けます。`;
   $("setSum").innerHTML = `<b>参加予定 ${saved.expected}人・回答時間 合計${minutes(total)}</b><ol>` +
-    sim.map(x => `<li>${esc(x.rev ? "敗者復活戦" : x.r.name)}：${x.matches}試合・1試合${perText(x)}・${esc(FMT[x.rule.fmt])}</li>`).join("") + "</ol>" +
+    sim.map(x => `<li>${esc(x.rev ? "敗者復活戦" : x.r.name)}：${x.matches}試合・1試合${perText(x)}・審査員${judText(x)}・${esc(FMT[x.rule.fmt])}</li>`).join("") + "</ol>" +
     (sim.some(x => x.warns.length) ? `<p class="warn" style="margin:8px 0 0">⚠ 確認が必要な項目があります。「大会設定を見直す」から確認してください。</p>` : "");
 }
 
